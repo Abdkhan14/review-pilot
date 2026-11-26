@@ -76,6 +76,8 @@ describe("/api/app/qr/[id]", () => {
       slug: "joes-pizza-ab12",
       name: "Joe's Pizza",
       plan: "trial",
+      basicPaid: false,
+      assistedActive: false,
     });
   });
 

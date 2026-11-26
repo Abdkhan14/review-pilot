@@ -4,6 +4,13 @@ import type { AppLimits } from "@/lib/settings";
 
 export type Plan = "assisted" | "basic" | "trial" | "inactive";
 
+/** The plans an owner buys through Stripe. */
+export type PaidPlan = "basic" | "assisted";
+
+export function isPaidPlan(value: string | undefined): value is PaidPlan {
+  return value === "basic" || value === "assisted";
+}
+
 export type PlanCardState =
   | "trial"
   | "basic"
@@ -40,6 +47,11 @@ export const SPONSORED_PLAN = { basic: "BASIC", assisted: "ASSISTED" } as const;
 /** Stripe keeps a past-due subscription running while it retries the card. */
 export function isLiveSubscription(status: string | null): boolean {
   return status === "active" || status === "past_due";
+}
+
+/** Whether the owner has already paid for `plan` on this QR, so checking out again would double-charge. */
+export function hasPaidFor(b: Pick<PlanFields, "basicPaidAt" | "subscriptionStatus">, plan: PaidPlan): boolean {
+  return plan === "basic" ? b.basicPaidAt !== null : isLiveSubscription(b.subscriptionStatus);
 }
 
 function hasBasic(b: PlanFields): boolean {

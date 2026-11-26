@@ -9,10 +9,11 @@ import { findOwned } from "@/lib/business-repo";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
-import { effectivePlan, planCardState, trialRemaining, type PlanFields } from "@/lib/plan";
+import { effectivePlan, isPaidPlan, planCardState, trialRemaining, type PlanFields } from "@/lib/plan";
 import { buildQrUrl } from "@/lib/scan-url";
 import { requireSignedIn } from "@/lib/session";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
+import { CheckoutStatus, type CheckoutReturn } from "./CheckoutStatus";
 import { DeleteQr } from "./DeleteQr";
 import { HandoffsToday } from "./HandoffsToday";
 import { InactivePanel } from "./InactivePanel";
@@ -31,8 +32,17 @@ function inactiveReason(qr: PlanFields, limits: AppLimits): string {
     : `Your trial ended after ${limits["trial.generationLimit"]} generations.`;
 }
 
-export default async function QrDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+const CHECKOUT_RETURNS: readonly CheckoutReturn[] = ["success", "cancelled", "failed"];
+
+export default async function QrDetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ checkout?: string; plan?: string }>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const checkout = CHECKOUT_RETURNS.find((value) => value === query.checkout);
   const user = await requireSignedIn(`/app/qr/${id}`);
   const qr = await findOwned(db, id, user.id);
   if (!qr) notFound();
@@ -45,6 +55,14 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
   return (
     <div className="flex flex-col gap-6">
       <BackLink />
+      {checkout && (
+        <CheckoutStatus
+          qrId={qr.id}
+          checkout={checkout}
+          plan={isPaidPlan(query.plan) ? query.plan : null}
+          qrInactive={plan === "inactive"}
+        />
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
@@ -65,10 +83,11 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
         {svg ? (
           <QrBlock id={qr.id} slug={qr.slug} scanUrl={scanUrl} svg={svg} />
         ) : (
-          <InactivePanel reason={inactiveReason(qr, limits)} />
+          <InactivePanel qrId={qr.id} reason={inactiveReason(qr, limits)} />
         )}
         <div className="flex flex-col gap-6">
           <PlanCard
+            qrId={qr.id}
             state={planCardState(qr, limits)}
             statusLine={qrSummary(qr, limits).status}
             trial={{

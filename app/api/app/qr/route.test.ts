@@ -3,7 +3,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("@/lib/business-repo", () => ({ createTrialQr: vi.fn(), listOwned: vi.fn() }));
+vi.mock("@/lib/business-repo", () => ({ createTrialQr: vi.fn(), createPaidQr: vi.fn(), listOwned: vi.fn() }));
+vi.mock("@/lib/stripe", () => ({ checkoutForQr: vi.fn() }));
 vi.mock("@/lib/places-details", () => ({ fetchPlaceDetails: vi.fn() }));
 vi.mock("@/lib/settings", () => ({
   getLimits: vi.fn().mockResolvedValue({ "trial.generationLimit": 5, "trial.handoffLimit": 2 }),
@@ -11,12 +12,15 @@ vi.mock("@/lib/settings", () => ({
 
 import { NextRequest } from "next/server";
 import { getSessionUser } from "@/lib/session";
-import { createTrialQr, listOwned } from "@/lib/business-repo";
+import { createPaidQr, createTrialQr, listOwned } from "@/lib/business-repo";
+import { checkoutForQr } from "@/lib/stripe";
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { GET, POST } from "./route";
 
 const mockSession = vi.mocked(getSessionUser);
 const mockCreate = vi.mocked(createTrialQr);
+const mockCreatePaid = vi.mocked(createPaidQr);
+const mockCheckout = vi.mocked(checkoutForQr);
 const mockList = vi.mocked(listOwned);
 const mockPlace = vi.mocked(fetchPlaceDetails);
 
@@ -52,11 +56,27 @@ describe("POST /api/app/qr", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it.each(["basic", "assisted"])("refuses %s with payment_required until checkout exists", async (plan) => {
+  it.each(["basic", "assisted"] as const)("creates a %s QR without a trial and returns its checkout", async (plan) => {
+    mockCreatePaid.mockResolvedValue({ id: "biz_2", slug: "joes-ab12", ownerId: "usr_maria" } as never);
+    mockCheckout.mockResolvedValue("https://checkout.stripe.com/c/pay/cs_1");
     const res = await post({ placeId: "ChIJ_joes", plan });
-    expect(res.status).toBe(402);
-    expect(await res.json()).toEqual({ error: "payment_required" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({
+      id: "biz_2",
+      slug: "joes-ab12",
+      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+    expect(mockCheckout).toHaveBeenCalledWith({}, expect.objectContaining({ id: "biz_2" }), plan);
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the QR and returns no checkout when Stripe fails", async () => {
+    mockCreatePaid.mockResolvedValue({ id: "biz_2", slug: "joes-ab12" } as never);
+    mockCheckout.mockRejectedValue(new Error("Stripe down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ placeId: "ChIJ_joes", plan: "basic" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ id: "biz_2", checkoutUrl: null });
   });
 
   it("creates a trial QR named after the Google place", async () => {

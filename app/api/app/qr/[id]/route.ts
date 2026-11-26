@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { remove, updateQr, type UpdateQrInput } from "@/lib/business-repo";
 import { fetchPlaceDetails } from "@/lib/places-details";
-import { effectivePlan } from "@/lib/plan";
+import { effectivePlan, hasPaidFor } from "@/lib/plan";
 import { requireOwnedQr } from "@/lib/require-user";
 import { getLimits } from "@/lib/settings";
 
@@ -28,6 +28,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     slug: qr.slug,
     name: qr.name,
     plan: effectivePlan(qr, await getLimits(db)),
+    basicPaid: hasPaidFor(qr, "basic"),
+    assistedActive: hasPaidFor(qr, "assisted"),
   });
 }
 

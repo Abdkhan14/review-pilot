@@ -1,7 +1,7 @@
 import { Progress } from "@/components/ui/progress";
 import { PlanBadge } from "@/components/app/PlanBadge";
 import type { PlanCardState } from "@/lib/plan";
-import { PaidPlanButtons } from "./PaidPlanButtons";
+import { CheckoutButtons } from "./CheckoutButtons";
 import { Panel } from "./Panel";
 
 type Trial = {
@@ -13,6 +13,7 @@ type Trial = {
 };
 
 type Props = {
+  qrId: string;
   state: PlanCardState;
   trial: Trial;
   /** One-line status for paid and sponsored plans, e.g. "Renews Dec 20 · $5/mo". */
@@ -51,7 +52,7 @@ function TrialMeters({ trial }: { trial: Trial }) {
   );
 }
 
-export function PlanCard({ state, trial, statusLine }: Props) {
+export function PlanCard({ qrId, state, trial, statusLine }: Props) {
   if (state === "trial") {
     return (
       <Panel title="Plan" aside={<PlanBadge plan="trial" />}>
@@ -60,7 +61,7 @@ export function PlanCard({ state, trial, statusLine }: Props) {
         <p className="text-sm text-zinc-500">
           Ends at whichever comes first. Pick a plan now so there&apos;s no gap.
         </p>
-        <PaidPlanButtons />
+        <CheckoutButtons qrId={qrId} />
       </Panel>
     );
   }

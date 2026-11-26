@@ -2,11 +2,12 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createTrialQr, listOwned } from "@/lib/business-repo";
+import { createPaidQr, createTrialQr, listOwned, type CreateQrInput } from "@/lib/business-repo";
 import { fetchPlaceDetails } from "@/lib/places-details";
-import { effectivePlan } from "@/lib/plan";
+import { effectivePlan, type PaidPlan } from "@/lib/plan";
 import { requireUser } from "@/lib/require-user";
 import { getLimits } from "@/lib/settings";
+import { checkoutForQr } from "@/lib/stripe";
 
 const createSchema = z.object({
   placeId: z.string().min(1),
@@ -30,6 +31,22 @@ export async function GET(req: NextRequest) {
   });
 }
 
+async function createTrial(input: CreateQrInput) {
+  const qr = await createTrialQr(db, input);
+  if (!qr) return NextResponse.json({ error: "trial_used" }, { status: 409 });
+  return NextResponse.json({ id: qr.id, slug: qr.slug }, { status: 201 });
+}
+
+async function createPaid(input: CreateQrInput, plan: PaidPlan) {
+  const qr = await createPaidQr(db, input);
+  // The QR is saved either way; if Stripe fails the owner can retry checkout from its page.
+  const checkoutUrl = await checkoutForQr(db, qr, plan).catch((err) => {
+    console.error("[stripe] checkout failed", err);
+    return null;
+  });
+  return NextResponse.json({ id: qr.id, slug: qr.slug, checkoutUrl }, { status: 201 });
+}
+
 export async function POST(req: NextRequest) {
   const user = await requireUser(req);
   if (user instanceof NextResponse) return user;
@@ -40,10 +57,6 @@ export async function POST(req: NextRequest) {
   }
   const { placeId, notes, plan, sessionToken } = parsed.data;
 
-  if (plan !== "trial") {
-    return NextResponse.json({ error: "payment_required" }, { status: 402 });
-  }
-
   let snapshot;
   try {
     snapshot = await fetchPlaceDetails(placeId, sessionToken);
@@ -51,7 +64,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "place_failed" }, { status: 502 });
   }
 
-  const qr = await createTrialQr(db, {
+  const input: CreateQrInput = {
     ownerId: user.id,
     name: snapshot.name,
     placeId,
@@ -59,10 +72,6 @@ export async function POST(req: NextRequest) {
     writeReviewUrl: snapshot.writeReviewUrl,
     details: JSON.stringify(snapshot),
     detailsFetchedAt: new Date(),
-  });
-  if (!qr) {
-    return NextResponse.json({ error: "trial_used" }, { status: 409 });
-  }
-
-  return NextResponse.json({ id: qr.id, slug: qr.slug }, { status: 201 });
+  };
+  return plan === "trial" ? createTrial(input) : createPaid(input, plan);
 }

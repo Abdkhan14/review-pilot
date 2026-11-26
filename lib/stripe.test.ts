@@ -88,8 +88,8 @@ describe("getOrCreateCustomer", () => {
 
   it("creates the customer once and reuses it afterwards", async () => {
     fake.customers.create.mockResolvedValue({ id: "cus_maria" });
-    expect(await getOrCreateCustomer(db, maria)).toBe("cus_maria");
-    expect(await getOrCreateCustomer(db, maria)).toBe("cus_maria");
+    expect(await getOrCreateCustomer(db, maria.id)).toBe("cus_maria");
+    expect(await getOrCreateCustomer(db, maria.id)).toBe("cus_maria");
     expect(fake.customers.create).toHaveBeenCalledTimes(1);
     expect(fake.customers.create).toHaveBeenCalledWith(
       { email: maria.email, name: maria.name, metadata: { userId: "usr_maria" } },

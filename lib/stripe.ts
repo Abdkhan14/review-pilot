@@ -1,12 +1,10 @@
 import "server-only";
 import Stripe from "stripe";
-import type { PrismaClient, User } from "@prisma/client";
-import { isLiveSubscription } from "@/lib/plan";
+import type { PrismaClient } from "@prisma/client";
+import { isLiveSubscription, isPaidPlan, type PaidPlan } from "@/lib/plan";
 
 /** Pinned so an SDK upgrade can't silently change how Stripe behaves for us. */
 const API_VERSION = "2026-11-18.endive";
-
-export type PaidPlan = "basic" | "assisted";
 
 const PRICE_ENV: Record<PaidPlan, string> = {
   basic: "STRIPE_PRICE_BASIC",
@@ -30,30 +28,32 @@ export function stripeClient(): Stripe {
   return client;
 }
 
+/** The user's Stripe customer, or null if they've never started a checkout. */
+export async function stripeCustomerIdOf(db: PrismaClient, userId: string): Promise<string | null> {
+  const { stripeCustomerId } = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { stripeCustomerId: true },
+  });
+  return stripeCustomerId;
+}
+
 /**
  * The user's Stripe customer, created on their first checkout. The idempotency
  * key and conditional save mean two checkouts at once still share one customer.
  */
-export async function getOrCreateCustomer(
-  db: PrismaClient,
-  user: Pick<User, "id" | "email" | "name">,
-): Promise<string> {
-  const saved = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { stripeCustomerId: true } });
-  if (saved.stripeCustomerId) return saved.stripeCustomerId;
+export async function getOrCreateCustomer(db: PrismaClient, userId: string): Promise<string> {
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { email: true, name: true, stripeCustomerId: true },
+  });
+  if (user.stripeCustomerId) return user.stripeCustomerId;
 
   const customer = await stripeClient().customers.create(
-    { email: user.email, name: user.name, metadata: { userId: user.id } },
-    { idempotencyKey: `customer-${user.id}` },
+    { email: user.email, name: user.name, metadata: { userId } },
+    { idempotencyKey: `customer-${userId}` },
   );
-  await db.user.updateMany({
-    where: { id: user.id, stripeCustomerId: null },
-    data: { stripeCustomerId: customer.id },
-  });
-  const { stripeCustomerId } = await db.user.findUniqueOrThrow({
-    where: { id: user.id },
-    select: { stripeCustomerId: true },
-  });
-  return stripeCustomerId ?? customer.id;
+  await db.user.updateMany({ where: { id: userId, stripeCustomerId: null }, data: { stripeCustomerId: customer.id } });
+  return (await stripeCustomerIdOf(db, userId)) ?? customer.id;
 }
 
 type QrMetadata = { businessId: string; plan: PaidPlan };
@@ -90,6 +90,17 @@ export async function createCheckoutUrl(
   return session.url;
 }
 
+/** Checkout for an owner's QR, creating their Stripe customer first if needed. */
+export async function checkoutForQr(
+  db: PrismaClient,
+  qr: { id: string; ownerId: string | null },
+  plan: PaidPlan,
+): Promise<string> {
+  if (!qr.ownerId) throw new Error(`QR ${qr.id} has no owner to bill`);
+  const customerId = await getOrCreateCustomer(db, qr.ownerId);
+  return createCheckoutUrl(plan, { customerId, businessId: qr.id });
+}
+
 export type QrInvoice = {
   id: string;
   date: Date;
@@ -103,10 +114,6 @@ export type QrInvoice = {
 /** One-time invoices carry the QR's metadata themselves; subscription invoices carry the subscription's. */
 function invoiceMetadata(invoice: Stripe.Invoice): Stripe.Metadata {
   return { ...invoice.metadata, ...invoice.parent?.subscription_details?.metadata };
-}
-
-function isPaidPlan(value: string | undefined): value is PaidPlan {
-  return value === "basic" || value === "assisted";
 }
 
 /**

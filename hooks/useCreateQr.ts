@@ -1,15 +1,17 @@
 "use client";
 import { useState } from "react";
+import type { PlanChoice } from "@/components/app/PlanPicker";
 import { api } from "./api";
 
 type CreateQrInput = {
   placeId: string;
   notes: string;
-  plan: "trial";
+  plan: PlanChoice;
   sessionToken: string;
 };
 
-type CreateQrResult = { id: string; slug: string };
+/** checkoutUrl is set for paid plans; null when Stripe couldn't start checkout. */
+type CreateQrResult = { id: string; slug: string; checkoutUrl?: string | null };
 
 export type CreateQrError = "place_failed" | "trial_used" | "unknown";
 

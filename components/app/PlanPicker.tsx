@@ -10,13 +10,11 @@ export type PlanOption = {
   price: string;
   description: string;
   disabled: boolean;
-  /** Short reason shown in place of the price when the option is disabled. */
-  disabledNote?: string;
 };
 
 type Props = {
   options: PlanOption[];
-  value: PlanChoice | null;
+  value: PlanChoice;
   onChange: (value: PlanChoice) => void;
 };
 
@@ -52,7 +50,7 @@ export function PlanPicker({ options, value, onChange }: Props) {
                   {option.title}
                 </span>
                 <span className={cn("text-sm font-semibold", option.disabled ? "text-zinc-400" : "text-zinc-900")}>
-                  {option.disabled && option.disabledNote ? option.disabledNote : option.price}
+                  {option.price}
                 </span>
               </span>
               <span className="mt-1 block text-sm text-zinc-600">{option.description}</span>
