@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   customers: { create: vi.fn() },
   checkout: { sessions: { create: vi.fn() } },
   invoices: { list: vi.fn() },
+  subscriptions: { retrieve: vi.fn() },
 }));
 vi.mock("stripe", () => ({
   default: class {
@@ -18,7 +19,7 @@ vi.mock("stripe", () => ({
   },
 }));
 
-import { createCheckoutUrl, getOrCreateCustomer, listQrInvoices } from "./stripe";
+import { createCheckoutUrl, getOrCreateCustomer, listQrInvoices, markBasicPaid, syncSubscription } from "./stripe";
 
 const DB_PATH = `./prisma/test-stripe-${Date.now()}.db`;
 const DB_URL = `file:${DB_PATH}`;
@@ -126,5 +127,62 @@ describe("listQrInvoices", () => {
       ["in_basic", "basic", 2000],
     ]);
     expect(invoices[0].receiptUrl).toBe("https://invoice.stripe.com/in_sub");
+  });
+});
+
+describe("webhook writes", () => {
+  const PERIOD_END = 1797000000;
+
+  function subscription(id: string, status: string, extra: object = {}) {
+    return {
+      id,
+      status,
+      cancel_at: null,
+      metadata: { businessId: "biz_sync", plan: "assisted" },
+      items: { data: [{ current_period_end: PERIOD_END }] },
+      ...extra,
+    };
+  }
+
+  async function syncAs(sub: ReturnType<typeof subscription>) {
+    fake.subscriptions.retrieve.mockResolvedValue(sub);
+    await syncSubscription(db, sub.id);
+    return db.business.findUniqueOrThrow({ where: { id: "biz_sync" } });
+  }
+
+  beforeAll(async () => {
+    await db.business.create({
+      data: { id: "biz_sync", slug: "joes-sync", tier: "OWNED", name: "Joe's", placeId: "ChIJ_sync", ownerId: "usr_maria" },
+    });
+  });
+
+  it("copies the subscription's status, period end and scheduled cancel", async () => {
+    const row = await syncAs(subscription("sub_AAA", "active", { cancel_at: PERIOD_END }));
+    expect(row).toMatchObject({
+      stripeSubscriptionId: "sub_AAA",
+      subscriptionStatus: "active",
+      currentPeriodEnd: new Date(PERIOD_END * 1000),
+      cancelAtPeriodEnd: true,
+    });
+  });
+
+  it("gives the same row when the same subscription is synced twice", async () => {
+    const first = await syncAs(subscription("sub_AAA", "canceled"));
+    const second = await syncAs(subscription("sub_AAA", "canceled"));
+    expect(second).toEqual(first);
+    expect(second.subscriptionStatus).toBe("canceled");
+  });
+
+  it("lets a new live subscription replace an ended one, and ignores late events for the old one", async () => {
+    await syncAs(subscription("sub_BBB", "active"));
+    const row = await syncAs(subscription("sub_AAA", "canceled"));
+    expect(row).toMatchObject({ stripeSubscriptionId: "sub_BBB", subscriptionStatus: "active" });
+  });
+
+  it("keeps the first Basic payment date", async () => {
+    const first = new Date("2026-11-05T00:00:00Z");
+    await markBasicPaid(db, "biz_sync", first);
+    await markBasicPaid(db, "biz_sync", new Date("2026-12-01T00:00:00Z"));
+    expect((await db.business.findUniqueOrThrow({ where: { id: "biz_sync" } })).basicPaidAt).toEqual(first);
   });
 });

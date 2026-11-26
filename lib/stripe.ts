@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import type { PrismaClient, User } from "@prisma/client";
+import { isLiveSubscription } from "@/lib/plan";
 
 /** Pinned so an SDK upgrade can't silently change how Stripe behaves for us. */
 const API_VERSION = "2026-11-18.endive";
@@ -128,4 +129,40 @@ export async function listQrInvoices(customerId: string, businessId: string): Pr
     });
   }
   return invoices;
+}
+
+/** Verifies a webhook call really came from Stripe; throws when the signature doesn't match. */
+export function constructWebhookEvent(rawBody: string, signature: string | null): Stripe.Event {
+  return stripeClient().webhooks.constructEvent(rawBody, signature ?? "", requireEnv("STRIPE_WEBHOOK_SECRET"));
+}
+
+/** Records the one-time Basic payment. Only the first payment date is kept, so repeats change nothing. */
+export async function markBasicPaid(db: PrismaClient, businessId: string, paidAt: Date): Promise<void> {
+  await db.business.updateMany({ where: { id: businessId, basicPaidAt: null }, data: { basicPaidAt: paidAt } });
+}
+
+/**
+ * Copies a subscription's current state from Stripe onto its QR; reading it fresh makes
+ * repeated or out-of-order webhooks harmless. An ended subscription never overwrites a different one.
+ */
+export async function syncSubscription(db: PrismaClient, subscriptionId: string): Promise<void> {
+  const subscription = await stripeClient().subscriptions.retrieve(subscriptionId);
+  const businessId = subscription.metadata.businessId;
+  if (!businessId) return;
+
+  const replacesOtherSubscriptions = isLiveSubscription(subscription.status);
+  await db.business.updateMany({
+    where: {
+      id: businessId,
+      ...(replacesOtherSubscriptions
+        ? {}
+        : { OR: [{ stripeSubscriptionId: null }, { stripeSubscriptionId: subscription.id }] }),
+    },
+    data: {
+      stripeSubscriptionId: subscription.id,
+      subscriptionStatus: subscription.status,
+      currentPeriodEnd: new Date(subscription.items.data[0].current_period_end * 1000),
+      cancelAtPeriodEnd: subscription.cancel_at !== null,
+    },
+  });
 }

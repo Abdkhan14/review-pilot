@@ -38,8 +38,8 @@ export const PLAN_PRICES = {
 export const SPONSORED_PLAN = { basic: "BASIC", assisted: "ASSISTED" } as const;
 
 /** Stripe keeps a past-due subscription running while it retries the card. */
-function hasLiveSubscription(b: PlanFields): boolean {
-  return b.subscriptionStatus === "active" || b.subscriptionStatus === "past_due";
+export function isLiveSubscription(status: string | null): boolean {
+  return status === "active" || status === "past_due";
 }
 
 function hasBasic(b: PlanFields): boolean {
@@ -62,7 +62,7 @@ function trialActive(b: PlanFields, limits: TrialLimits): boolean {
 
 /** What a scan of this QR does right now. Assisted beats Basic, which beats the trial. */
 export function effectivePlan(b: PlanFields, limits: TrialLimits): Plan {
-  if (b.sponsoredPlan === SPONSORED_PLAN.assisted || hasLiveSubscription(b)) return "assisted";
+  if (b.sponsoredPlan === SPONSORED_PLAN.assisted || isLiveSubscription(b.subscriptionStatus)) return "assisted";
   if (hasBasic(b)) return "basic";
   if (trialActive(b, limits)) return "trial";
   return "inactive";
