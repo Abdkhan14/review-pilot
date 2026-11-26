@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/session";
 import { SIGNUPS_CLOSED } from "@/lib/sign-up";
-import { safeCallbackUrl } from "./callback-url";
+import { safeCallbackUrl } from "@/lib/safe-path";
 import { SignInCard, type SignInState } from "./SignInCard";
 
 /** Error code the admin plugin uses when a banned user tries to sign in. */

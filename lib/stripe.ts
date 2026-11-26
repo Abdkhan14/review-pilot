@@ -20,6 +20,10 @@ function requireEnv(name: string): string {
   return value;
 }
 
+function appUrl(): string {
+  return requireEnv("APP_URL").replace(/\/$/, "");
+}
+
 let client: Stripe | undefined;
 
 /** Created on first use, so code paths that never touch Stripe don't need its key. */
@@ -77,7 +81,7 @@ export async function createCheckoutUrl(
   plan: PaidPlan,
   { customerId, businessId }: { customerId: string; businessId: string },
 ): Promise<string> {
-  const qrPage = `${requireEnv("APP_URL").replace(/\/$/, "")}/app/qr/${businessId}`;
+  const qrPage = `${appUrl()}/app/qr/${businessId}`;
   const metadata: QrMetadata = { businessId, plan };
   const session = await stripeClient().checkout.sessions.create({
     ...planParams(plan, metadata),
@@ -99,6 +103,40 @@ export async function checkoutForQr(
   if (!qr.ownerId) throw new Error(`QR ${qr.id} has no owner to bill`);
   const customerId = await getOrCreateCustomer(db, qr.ownerId);
   return createCheckoutUrl(plan, { customerId, businessId: qr.id });
+}
+
+/**
+ * Flexible billing, the default for subscriptions from our Checkout, only accepts
+ * cancel_at; older classic subscriptions only accept cancel_at_period_end.
+ */
+async function isFlexibleBilling(subscriptionId: string): Promise<boolean> {
+  const subscription = await stripeClient().subscriptions.retrieve(subscriptionId);
+  return subscription.billing_mode.type === "flexible";
+}
+
+/** Ends Assisted when the paid period runs out. */
+export async function scheduleCancel(subscriptionId: string): Promise<void> {
+  const params: Stripe.SubscriptionUpdateParams = (await isFlexibleBilling(subscriptionId))
+    ? { cancel_at: "min_period_end" }
+    : { cancel_at_period_end: true };
+  await stripeClient().subscriptions.update(subscriptionId, params);
+}
+
+/** Undoes a scheduled cancel, so Assisted renews as normal. */
+export async function resumeSubscription(subscriptionId: string): Promise<void> {
+  const params: Stripe.SubscriptionUpdateParams = (await isFlexibleBilling(subscriptionId))
+    ? { cancel_at: "" }
+    : { cancel_at_period_end: false };
+  await stripeClient().subscriptions.update(subscriptionId, params);
+}
+
+/** Stripe's hosted page where the owner changes their card; it links back to `returnPath`. */
+export async function createPortalUrl(customerId: string, returnPath: string): Promise<string> {
+  const session = await stripeClient().billingPortal.sessions.create({
+    customer: customerId,
+    return_url: `${appUrl()}${returnPath}`,
+  });
+  return session.url;
 }
 
 export type QrInvoice = {

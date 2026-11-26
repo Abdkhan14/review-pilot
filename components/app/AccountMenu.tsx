@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { usePortal } from "@/hooks/usePortal";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +17,8 @@ import {
 type Props = {
   name: string;
   email: string;
+  /** Owners who've paid at least once have a card on file to manage. */
+  hasPaid: boolean;
 };
 
 function initials(name: string): string {
@@ -26,8 +30,13 @@ function initials(name: string): string {
     .join("");
 }
 
-export function AccountMenu({ name, email }: Props) {
+export function AccountMenu({ name, email, hasPaid }: Props) {
   const router = useRouter();
+  const { openPortal } = usePortal();
+
+  async function managePayment() {
+    if (!(await openPortal("/app"))) toast.error("Couldn't open Stripe. Try again.");
+  }
 
   function signOut() {
     authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
@@ -51,6 +60,11 @@ export function AccountMenu({ name, email }: Props) {
           <p className="text-xs font-normal text-zinc-500">{email}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {hasPaid && (
+          <DropdownMenuItem onSelect={managePayment} className="justify-between">
+            Payment method <span className="text-xs text-zinc-500">Stripe ↗</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={signOut}>Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

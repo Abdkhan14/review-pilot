@@ -2,14 +2,21 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { BackLink } from "@/components/app/BackLink";
 import { PlanBadge } from "@/components/app/PlanBadge";
-import { qrSummary } from "@/components/app/qr-summary";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { findOwned } from "@/lib/business-repo";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
-import { effectivePlan, isPaidPlan, planCardState, trialRemaining, type PlanFields } from "@/lib/plan";
+import {
+  SPONSORED_PLAN,
+  effectivePlan,
+  isPaidPlan,
+  planCardState,
+  trialRemaining,
+  type PlanFields,
+} from "@/lib/plan";
+import { shortDate } from "@/lib/format";
 import { buildQrUrl } from "@/lib/scan-url";
 import { requireSignedIn } from "@/lib/session";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
@@ -31,6 +38,11 @@ function inactiveReason(qr: PlanFields, limits: AppLimits): string {
     ? `Your trial ended after ${limits["trial.handoffLimit"]} handoffs.`
     : `Your trial ended after ${limits["trial.generationLimit"]} generations.`;
 }
+
+const SPONSORED_NAMES: Record<string, "Basic" | "Assisted"> = {
+  [SPONSORED_PLAN.basic]: "Basic",
+  [SPONSORED_PLAN.assisted]: "Assisted",
+};
 
 const CHECKOUT_RETURNS: readonly CheckoutReturn[] = ["success", "cancelled", "failed"];
 
@@ -87,9 +99,13 @@ export default async function QrDetailsPage({
         )}
         <div className="flex flex-col gap-6">
           <PlanCard
-            qrId={qr.id}
+            qr={qr}
             state={planCardState(qr, limits)}
-            statusLine={qrSummary(qr, limits).status}
+            billing={{
+              basicPaidOn: qr.basicPaidAt && shortDate(qr.basicPaidAt),
+              periodEndsOn: qr.currentPeriodEnd && shortDate(qr.currentPeriodEnd),
+              sponsoredPlan: SPONSORED_NAMES[qr.sponsoredPlan ?? ""] ?? null,
+            }}
             trial={{
               started: qr.trialStartedAt !== null,
               generationsUsed: qr.trialGenerations,

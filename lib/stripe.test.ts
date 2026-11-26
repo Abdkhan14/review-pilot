@@ -9,7 +9,7 @@ const fake = vi.hoisted(() => ({
   customers: { create: vi.fn() },
   checkout: { sessions: { create: vi.fn() } },
   invoices: { list: vi.fn() },
-  subscriptions: { retrieve: vi.fn() },
+  subscriptions: { retrieve: vi.fn(), update: vi.fn() },
 }));
 vi.mock("stripe", () => ({
   default: class {
@@ -19,7 +19,15 @@ vi.mock("stripe", () => ({
   },
 }));
 
-import { createCheckoutUrl, getOrCreateCustomer, listQrInvoices, markBasicPaid, syncSubscription } from "./stripe";
+import {
+  createCheckoutUrl,
+  getOrCreateCustomer,
+  listQrInvoices,
+  markBasicPaid,
+  resumeSubscription,
+  scheduleCancel,
+  syncSubscription,
+} from "./stripe";
 
 const DB_PATH = `./prisma/test-stripe-${Date.now()}.db`;
 const DB_URL = `file:${DB_PATH}`;
@@ -184,5 +192,20 @@ describe("webhook writes", () => {
     await markBasicPaid(db, "biz_sync", first);
     await markBasicPaid(db, "biz_sync", new Date("2026-12-01T00:00:00Z"));
     expect((await db.business.findUniqueOrThrow({ where: { id: "biz_sync" } })).basicPaidAt).toEqual(first);
+  });
+});
+
+describe("scheduleCancel and resumeSubscription", () => {
+  it.each([
+    ["flexible", { cancel_at: "min_period_end" }, { cancel_at: "" }],
+    ["classic", { cancel_at_period_end: true }, { cancel_at_period_end: false }],
+  ])("use the parameter %s billing accepts", async (mode, cancelParams, resumeParams) => {
+    fake.subscriptions.retrieve.mockResolvedValue({ billing_mode: { type: mode } });
+
+    await scheduleCancel("sub_AAA");
+    expect(fake.subscriptions.update).toHaveBeenLastCalledWith("sub_AAA", cancelParams);
+
+    await resumeSubscription("sub_AAA");
+    expect(fake.subscriptions.update).toHaveBeenLastCalledWith("sub_AAA", resumeParams);
   });
 });
