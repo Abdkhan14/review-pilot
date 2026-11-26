@@ -130,6 +130,16 @@ export async function resumeSubscription(subscriptionId: string): Promise<void> 
   await stripeClient().subscriptions.update(subscriptionId, params);
 }
 
+/** Ends a subscription today, with no refund. One Stripe no longer has counts as already ended. */
+export async function cancelSubscriptionNow(subscriptionId: string): Promise<void> {
+  try {
+    await stripeClient().subscriptions.cancel(subscriptionId);
+  } catch (err) {
+    if (err instanceof Stripe.errors.StripeInvalidRequestError && err.code === "resource_missing") return;
+    throw err;
+  }
+}
+
 /** Stripe's hosted page where the owner changes their card; it links back to `returnPath`. */
 export async function createPortalUrl(customerId: string, returnPath: string): Promise<string> {
   const session = await stripeClient().billingPortal.sessions.create({

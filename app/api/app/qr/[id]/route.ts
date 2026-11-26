@@ -2,7 +2,8 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { remove, updateQr, type UpdateQrInput } from "@/lib/business-repo";
+import { updateQr, type UpdateQrInput } from "@/lib/business-repo";
+import { deleteQr } from "@/lib/delete-account";
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { effectivePlan, hasPaidFor } from "@/lib/plan";
 import { requireOwnedQr } from "@/lib/require-user";
@@ -69,6 +70,11 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   const qr = await requireOwnedQr(req, (await ctx.params).id);
   if (qr instanceof NextResponse) return qr;
 
-  await remove(db, qr.id);
+  try {
+    await deleteQr(db, qr);
+  } catch (err) {
+    console.error("[stripe] QR delete failed", err);
+    return NextResponse.json({ error: "stripe_failed" }, { status: 502 });
+  }
   return new NextResponse(null, { status: 204 });
 }

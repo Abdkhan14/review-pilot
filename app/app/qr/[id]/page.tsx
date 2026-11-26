@@ -10,8 +10,10 @@ import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import {
+  PLAN_PRICES,
   SPONSORED_PLAN,
   effectivePlan,
+  isLiveSubscription,
   isPaidPlan,
   planCardState,
   trialRemaining,
@@ -46,6 +48,15 @@ const SPONSORED_NAMES: Record<string, "Basic" | "Assisted"> = {
   [SPONSORED_PLAN.basic]: "Basic",
   [SPONSORED_PLAN.assisted]: "Assisted",
 };
+
+function deleteConsequences(qr: PlanFields): string[] {
+  const lines: string[] = [];
+  if (isLiveSubscription(qr.subscriptionStatus)) lines.push("Assisted is cancelled now, with no refund.");
+  if (qr.basicPaidAt) lines.push(`Basic (${PLAN_PRICES.basic.price}) is not refunded.`);
+  else if (qr.trialStartedAt) lines.push("Your trial isn't given back.");
+  lines.push("Printed stickers will show “not found”.");
+  return lines;
+}
 
 const CHECKOUT_RETURNS: readonly CheckoutReturn[] = ["success", "cancelled", "failed"];
 
@@ -131,7 +142,7 @@ export default async function QrDetailsPage({
           <DeleteQr
             id={qr.id}
             name={qr.name}
-            consequence={qr.trialStartedAt ? "Your trial isn't given back." : ""}
+            consequences={deleteConsequences(qr)}
           />
         </div>
       </div>

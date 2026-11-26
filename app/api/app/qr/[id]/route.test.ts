@@ -3,7 +3,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("@/lib/business-repo", () => ({ findOwned: vi.fn(), updateQr: vi.fn(), remove: vi.fn() }));
+vi.mock("@/lib/business-repo", () => ({ findOwned: vi.fn(), updateQr: vi.fn() }));
+vi.mock("@/lib/delete-account", () => ({ deleteQr: vi.fn() }));
 vi.mock("@/lib/places-details", () => ({ fetchPlaceDetails: vi.fn() }));
 vi.mock("@/lib/settings", () => ({
   getLimits: vi.fn().mockResolvedValue({ "trial.generationLimit": 5, "trial.handoffLimit": 2 }),
@@ -11,14 +12,15 @@ vi.mock("@/lib/settings", () => ({
 
 import { NextRequest } from "next/server";
 import { getSessionUser } from "@/lib/session";
-import { findOwned, remove, updateQr } from "@/lib/business-repo";
+import { findOwned, updateQr } from "@/lib/business-repo";
+import { deleteQr } from "@/lib/delete-account";
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { DELETE, GET, PATCH } from "./route";
 
 const mockSession = vi.mocked(getSessionUser);
 const mockFindOwned = vi.mocked(findOwned);
 const mockUpdate = vi.mocked(updateQr);
-const mockRemove = vi.mocked(remove);
+const mockDeleteQr = vi.mocked(deleteQr);
 const mockPlace = vi.mocked(fetchPlaceDetails);
 
 const MARIA = { id: "usr_maria", name: "Maria", email: "maria@joespizza.com", role: "user" };
@@ -67,7 +69,7 @@ describe("/api/app/qr/[id]", () => {
     expect((await call()).status).toBe(404);
     expect(mockFindOwned).toHaveBeenCalledWith({}, "biz_1", "usr_maria");
     expect(mockUpdate).not.toHaveBeenCalled();
-    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockDeleteQr).not.toHaveBeenCalled();
   });
 
   it("GET returns the QR with its plan", async () => {
@@ -106,8 +108,8 @@ describe("/api/app/qr/[id]", () => {
     expect((await PATCH(req("PATCH", {}), ctx)).status).toBe(400);
   });
 
-  it("DELETE removes the QR", async () => {
+  it("DELETE removes the QR, cancelling its subscription", async () => {
     expect((await DELETE(req("DELETE"), ctx)).status).toBe(204);
-    expect(mockRemove).toHaveBeenCalledWith({}, "biz_1");
+    expect(mockDeleteQr).toHaveBeenCalledWith({}, expect.objectContaining({ id: "biz_1" }));
   });
 });
