@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "check-models": "tsx scripts/check-models.ts"
+    "check-models": "tsx scripts/check-models.ts",
+    "stripe:prices": "tsx --env-file-if-exists=.env --conditions=react-server scripts/create-stripe-prices.ts"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.28",
@@ -36,6 +37,7 @@
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
+    "stripe": "^23.2.0",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "zod": "^4.6.7"
