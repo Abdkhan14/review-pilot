@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { BackLink } from "@/components/app/BackLink";
@@ -19,7 +20,9 @@ import {
 import { shortDate } from "@/lib/format";
 import { buildQrUrl } from "@/lib/scan-url";
 import { requireSignedIn } from "@/lib/session";
+import { stripeCustomerIdOf } from "@/lib/stripe";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
+import { BillingHistory, BillingHistoryLoading } from "./BillingHistory";
 import { CheckoutStatus, type CheckoutReturn } from "./CheckoutStatus";
 import { DeleteQr } from "./DeleteQr";
 import { HandoffsToday } from "./HandoffsToday";
@@ -59,7 +62,7 @@ export default async function QrDetailsPage({
   const qr = await findOwned(db, id, user.id);
   if (!qr) notFound();
 
-  const limits = await getLimits(db);
+  const [limits, stripeCustomerId] = await Promise.all([getLimits(db), stripeCustomerIdOf(db, user.id)]);
   const plan = effectivePlan(qr, limits);
   const scanUrl = buildQrUrl(process.env.APP_URL ?? "", qr.slug);
   const svg = plan === "inactive" ? null : await encodeQrSvg(scanUrl);
@@ -117,6 +120,9 @@ export default async function QrDetailsPage({
           {plan === "assisted" && (
             <HandoffsToday count={todayCount(qr.handoff, new Date())} cap={handoffCap(qr, limits)} />
           )}
+          <Suspense fallback={<BillingHistoryLoading />}>
+            <BillingHistory customerId={stripeCustomerId} businessId={qr.id} />
+          </Suspense>
           <ShopNotesCard
             id={qr.id}
             initialNotes={qr.customInstructions ?? ""}
