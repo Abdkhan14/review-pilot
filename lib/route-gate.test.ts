@@ -63,3 +63,9 @@ describe("resolveGate: owner area", () => {
     expect(resolveGate("/administrator", "none")).toEqual({ action: "allow" });
   });
 });
+
+describe("resolveGate: Stripe webhook", () => {
+  it("stays public so Stripe can call it without a session", () => {
+    expect(resolveGate("/api/stripe/webhook", "none")).toEqual({ action: "allow" });
+  });
+});

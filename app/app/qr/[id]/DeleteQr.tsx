@@ -4,31 +4,20 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { TypedConfirmDialog } from "@/components/app/TypedConfirmDialog";
 import { useDeleteQr } from "@/hooks/useDeleteQr";
 
 type Props = {
   id: string;
   name: string;
-  /** What deleting loses, beyond the printed sticker, e.g. "Your trial isn't given back." */
-  consequence: string;
+  /** What deleting loses, one line each, e.g. "Assisted is cancelled now, with no refund." */
+  consequences: string[];
 };
 
-const DANGER_BUTTON = "border-red-200 text-red-700 hover:bg-red-50";
-
-export function DeleteQr({ id, name, consequence }: Props) {
+export function DeleteQr({ id, name, consequences }: Props) {
   const router = useRouter();
   const { deleteQr, loading } = useDeleteQr(id);
-  const [typed, setTyped] = useState("");
-  const confirmed = typed.trim().toLowerCase() === name.trim().toLowerCase();
+  const [open, setOpen] = useState(false);
 
   async function handleDelete() {
     if (!(await deleteQr())) {
@@ -43,42 +32,27 @@ export function DeleteQr({ id, name, consequence }: Props) {
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-white p-6">
       <div>
         <h2 className="text-[17px] font-semibold text-zinc-900">Delete this QR</h2>
-        <p className="mt-1 text-sm text-zinc-600">
-          Printed stickers will show &ldquo;not found&rdquo;. {consequence}
-        </p>
+        <p className="mt-1 text-sm text-zinc-600">{consequences.join(" ")}</p>
       </div>
-      <Dialog onOpenChange={() => setTyped("")}>
-        <DialogTrigger asChild>
-          <Button variant="outline" size="lg" className={DANGER_BUTTON}>
-            Delete QR…
-          </Button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogTitle>Delete the {name} QR?</DialogTitle>
-          <DialogDescription>
-            Printed stickers will show &ldquo;not found&rdquo;. {consequence}
-          </DialogDescription>
-          <label className="flex flex-col gap-2 text-sm font-medium text-zinc-900">
-            Type {name} to confirm
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-          </label>
-          <div className="flex justify-end gap-3">
-            <DialogClose asChild>
-              <Button variant="outline" size="lg">
-                Keep it
-              </Button>
-            </DialogClose>
-            <Button
-              size="lg"
-              className="bg-red-700 hover:bg-red-800"
-              disabled={!confirmed || loading}
-              onClick={handleDelete}
-            >
-              Delete QR
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <Button
+        variant="outline"
+        size="lg"
+        className="border-red-200 text-red-700 hover:bg-red-50"
+        onClick={() => setOpen(true)}
+      >
+        Delete QR…
+      </Button>
+      <TypedConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Delete the ${name} QR?`}
+        consequences={consequences}
+        confirmText={name}
+        confirmLabel="Delete QR"
+        cancelLabel="Keep it"
+        busy={loading}
+        onConfirm={handleDelete}
+      />
     </section>
   );
 }

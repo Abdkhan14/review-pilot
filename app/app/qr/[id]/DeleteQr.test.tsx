@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function openDialog() {
-  render(<DeleteQr id="biz_1" name="Joe's Pizza" consequence="Your trial isn't given back." />);
+  render(<DeleteQr id="biz_1" name="Joe's Pizza" consequences={["Your trial isn't given back."]} />);
   fireEvent.click(screen.getByRole("button", { name: /delete qr…/i }));
   return screen.getByRole("button", { name: /^delete qr$/i });
 }

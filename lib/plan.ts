@@ -4,6 +4,13 @@ import type { AppLimits } from "@/lib/settings";
 
 export type Plan = "assisted" | "basic" | "trial" | "inactive";
 
+/** The plans an owner buys through Stripe. */
+export type PaidPlan = "basic" | "assisted";
+
+export function isPaidPlan(value: string | undefined): value is PaidPlan {
+  return value === "basic" || value === "assisted";
+}
+
 export type PlanCardState =
   | "trial"
   | "basic"
@@ -38,8 +45,13 @@ export const PLAN_PRICES = {
 export const SPONSORED_PLAN = { basic: "BASIC", assisted: "ASSISTED" } as const;
 
 /** Stripe keeps a past-due subscription running while it retries the card. */
-function hasLiveSubscription(b: PlanFields): boolean {
-  return b.subscriptionStatus === "active" || b.subscriptionStatus === "past_due";
+export function isLiveSubscription(status: string | null): boolean {
+  return status === "active" || status === "past_due";
+}
+
+/** Whether the owner has already paid for `plan` on this QR, so checking out again would double-charge. */
+export function hasPaidFor(b: Pick<PlanFields, "basicPaidAt" | "subscriptionStatus">, plan: PaidPlan): boolean {
+  return plan === "basic" ? b.basicPaidAt !== null : isLiveSubscription(b.subscriptionStatus);
 }
 
 function hasBasic(b: PlanFields): boolean {
@@ -62,7 +74,7 @@ function trialActive(b: PlanFields, limits: TrialLimits): boolean {
 
 /** What a scan of this QR does right now. Assisted beats Basic, which beats the trial. */
 export function effectivePlan(b: PlanFields, limits: TrialLimits): Plan {
-  if (b.sponsoredPlan === SPONSORED_PLAN.assisted || hasLiveSubscription(b)) return "assisted";
+  if (b.sponsoredPlan === SPONSORED_PLAN.assisted || isLiveSubscription(b.subscriptionStatus)) return "assisted";
   if (hasBasic(b)) return "basic";
   if (trialActive(b, limits)) return "trial";
   return "inactive";

@@ -1,18 +1,31 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { BackLink } from "@/components/app/BackLink";
 import { PlanBadge } from "@/components/app/PlanBadge";
-import { qrSummary } from "@/components/app/qr-summary";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { findOwned } from "@/lib/business-repo";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
-import { effectivePlan, planCardState, trialRemaining, type PlanFields } from "@/lib/plan";
+import {
+  PLAN_PRICES,
+  SPONSORED_PLAN,
+  effectivePlan,
+  isLiveSubscription,
+  isPaidPlan,
+  planCardState,
+  trialRemaining,
+  type PlanFields,
+} from "@/lib/plan";
+import { shortDate } from "@/lib/format";
 import { buildQrUrl } from "@/lib/scan-url";
 import { requireSignedIn } from "@/lib/session";
+import { stripeCustomerIdOf } from "@/lib/stripe";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
+import { BillingHistory, BillingHistoryLoading } from "./BillingHistory";
+import { CheckoutStatus, type CheckoutReturn } from "./CheckoutStatus";
 import { DeleteQr } from "./DeleteQr";
 import { HandoffsToday } from "./HandoffsToday";
 import { InactivePanel } from "./InactivePanel";
@@ -31,13 +44,36 @@ function inactiveReason(qr: PlanFields, limits: AppLimits): string {
     : `Your trial ended after ${limits["trial.generationLimit"]} generations.`;
 }
 
-export default async function QrDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+const SPONSORED_NAMES: Record<string, "Basic" | "Assisted"> = {
+  [SPONSORED_PLAN.basic]: "Basic",
+  [SPONSORED_PLAN.assisted]: "Assisted",
+};
+
+function deleteConsequences(qr: PlanFields): string[] {
+  const lines: string[] = [];
+  if (isLiveSubscription(qr.subscriptionStatus)) lines.push("Assisted is cancelled now, with no refund.");
+  if (qr.basicPaidAt) lines.push(`Basic (${PLAN_PRICES.basic.price}) is not refunded.`);
+  else if (qr.trialStartedAt) lines.push("Your trial isn't given back.");
+  lines.push("Printed stickers will show “not found”.");
+  return lines;
+}
+
+const CHECKOUT_RETURNS: readonly CheckoutReturn[] = ["success", "cancelled", "failed"];
+
+export default async function QrDetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ checkout?: string; plan?: string }>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const checkout = CHECKOUT_RETURNS.find((value) => value === query.checkout);
   const user = await requireSignedIn(`/app/qr/${id}`);
   const qr = await findOwned(db, id, user.id);
   if (!qr) notFound();
 
-  const limits = await getLimits(db);
+  const [limits, stripeCustomerId] = await Promise.all([getLimits(db), stripeCustomerIdOf(db, user.id)]);
   const plan = effectivePlan(qr, limits);
   const scanUrl = buildQrUrl(process.env.APP_URL ?? "", qr.slug);
   const svg = plan === "inactive" ? null : await encodeQrSvg(scanUrl);
@@ -45,6 +81,14 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
   return (
     <div className="flex flex-col gap-6">
       <BackLink />
+      {checkout && (
+        <CheckoutStatus
+          qrId={qr.id}
+          checkout={checkout}
+          plan={isPaidPlan(query.plan) ? query.plan : null}
+          qrInactive={plan === "inactive"}
+        />
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
@@ -65,12 +109,17 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
         {svg ? (
           <QrBlock id={qr.id} slug={qr.slug} scanUrl={scanUrl} svg={svg} />
         ) : (
-          <InactivePanel reason={inactiveReason(qr, limits)} />
+          <InactivePanel qrId={qr.id} reason={inactiveReason(qr, limits)} />
         )}
         <div className="flex flex-col gap-6">
           <PlanCard
+            qr={qr}
             state={planCardState(qr, limits)}
-            statusLine={qrSummary(qr, limits).status}
+            billing={{
+              basicPaidOn: qr.basicPaidAt && shortDate(qr.basicPaidAt),
+              periodEndsOn: qr.currentPeriodEnd && shortDate(qr.currentPeriodEnd),
+              sponsoredPlan: SPONSORED_NAMES[qr.sponsoredPlan ?? ""] ?? null,
+            }}
             trial={{
               started: qr.trialStartedAt !== null,
               generationsUsed: qr.trialGenerations,
@@ -82,6 +131,9 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
           {plan === "assisted" && (
             <HandoffsToday count={todayCount(qr.handoff, new Date())} cap={handoffCap(qr, limits)} />
           )}
+          <Suspense fallback={<BillingHistoryLoading />}>
+            <BillingHistory customerId={stripeCustomerId} businessId={qr.id} />
+          </Suspense>
           <ShopNotesCard
             id={qr.id}
             initialNotes={qr.customInstructions ?? ""}
@@ -90,7 +142,7 @@ export default async function QrDetailsPage({ params }: { params: Promise<{ id: 
           <DeleteQr
             id={qr.id}
             name={qr.name}
-            consequence={qr.trialStartedAt ? "Your trial isn't given back." : ""}
+            consequences={deleteConsequences(qr)}
           />
         </div>
       </div>

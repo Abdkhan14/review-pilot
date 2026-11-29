@@ -2,11 +2,10 @@ import Link from "next/link";
 import { AccountMenu } from "./AccountMenu";
 
 type Props = {
-  name: string;
-  email: string;
+  account: React.ComponentProps<typeof AccountMenu>;
 };
 
-export function AppHeader({ name, email }: Props) {
+export function AppHeader({ account }: Props) {
   return (
     <header className="border-b border-zinc-200 bg-white">
       <div className="mx-auto flex h-[68px] max-w-5xl items-center justify-between gap-6 px-6">
@@ -22,7 +21,7 @@ export function AppHeader({ name, email }: Props) {
             QR codes
           </Link>
         </nav>
-        <AccountMenu name={name} email={email} />
+        <AccountMenu {...account} />
       </div>
     </header>
   );

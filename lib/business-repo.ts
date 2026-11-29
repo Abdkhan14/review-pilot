@@ -52,7 +52,7 @@ export async function remove(db: PrismaClient, id: string) {
 
 const OWNED_TIER = "OWNED";
 
-export type CreateTrialQrInput = {
+export type CreateQrInput = {
   ownerId: string;
   name: string;
   placeId: string;
@@ -62,11 +62,20 @@ export type CreateTrialQrInput = {
   detailsFetchedAt: Date;
 };
 
+function ownedQrData(input: CreateQrInput) {
+  return { ...input, tier: OWNED_TIER, slug: makeSlug(input.name) };
+}
+
+/** A QR with no plan yet; it becomes active once its checkout is paid. */
+export async function createPaidQr(db: PrismaClient, input: CreateQrInput) {
+  return db.business.create({ data: ownedQrData(input) });
+}
+
 /**
  * Uses up the owner's one free trial and creates the QR on it, atomically.
  * Returns null, creating nothing, when the trial was already used.
  */
-export async function createTrialQr(db: PrismaClient, input: CreateTrialQrInput, now = new Date()) {
+export async function createTrialQr(db: PrismaClient, input: CreateQrInput, now = new Date()) {
   return db.$transaction(async (tx) => {
     const { count } = await tx.user.updateMany({
       where: { id: input.ownerId, trialUsedAt: null },
@@ -74,7 +83,7 @@ export async function createTrialQr(db: PrismaClient, input: CreateTrialQrInput,
     });
     if (count === 0) return null;
     return tx.business.create({
-      data: { ...input, tier: OWNED_TIER, slug: makeSlug(input.name), trialStartedAt: now },
+      data: { ...ownedQrData(input), trialStartedAt: now },
     });
   });
 }

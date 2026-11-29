@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { safeCallbackUrl } from "./callback-url";
+import { safeCallbackUrl } from "./safe-path";
 
 describe("safeCallbackUrl", () => {
   it("keeps a path on this site", () => {

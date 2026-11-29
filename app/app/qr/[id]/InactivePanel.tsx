@@ -1,8 +1,8 @@
 import { Lock } from "lucide-react";
 import { PLAN_PRICES } from "@/lib/plan";
-import { PaidPlanButtons } from "./PaidPlanButtons";
+import { CheckoutButtons } from "./CheckoutButtons";
 
-export function InactivePanel({ reason }: { reason: string }) {
+export function InactivePanel({ qrId, reason }: { qrId: string; reason: string }) {
   return (
     <section className="flex flex-col gap-4 rounded-xl border-2 border-zinc-900 bg-white p-6">
       <div className="flex items-center gap-3">
@@ -29,7 +29,7 @@ export function InactivePanel({ reason }: { reason: string }) {
           <dd className="mt-1 text-zinc-600">Customers keep getting drafts, like your trial.</dd>
         </div>
       </dl>
-      <PaidPlanButtons />
+      <CheckoutButtons qrId={qrId} />
       <p className="text-sm text-zinc-500">Downloads are off while the QR is inactive.</p>
     </section>
   );

@@ -19,8 +19,6 @@ type Props = {
   limits: { trialGenerations: number; trialHandoffs: number; assistedDailyHandoffs: number };
 };
 
-const PAID_PLANS_NOTE = "Available soon";
-
 function planOptions({ trialUse, limits }: Props): PlanOption[] {
   const usedOn = trialUse?.qrName ? ` on ${trialUse.qrName}` : "";
   return [
@@ -38,19 +36,25 @@ function planOptions({ trialUse, limits }: Props): PlanOption[] {
       title: "Basic",
       price: `${PLAN_PRICES.basic.price} ${PLAN_PRICES.basic.period}`,
       description: "A scan opens your Google review page directly. Lifetime, no limits.",
-      disabled: true,
-      disabledNote: PAID_PLANS_NOTE,
+      disabled: false,
     },
     {
       value: "assisted",
       title: "Assisted",
       price: `${PLAN_PRICES.assisted.price} ${PLAN_PRICES.assisted.period}`,
       description: `Customers pick from 3 drafts. Up to ${limits.assistedDailyHandoffs} handoffs a day. Cancel any time.`,
-      disabled: true,
-      disabledNote: PAID_PLANS_NOTE,
+      disabled: false,
     },
   ];
 }
+
+const CHECKOUT_NOTE = "Opens Stripe checkout. You come back here once it is paid.";
+
+const SUBMIT: Record<PlanChoice, { label: string; note: string }> = {
+  trial: { label: "Create QR and start trial", note: "Your QR is ready to download right away." },
+  basic: { label: `Continue to payment · ${PLAN_PRICES.basic.price}`, note: CHECKOUT_NOTE },
+  assisted: { label: `Continue to payment · ${PLAN_PRICES.assisted.short}`, note: CHECKOUT_NOTE },
+};
 
 function errorMessage(error: CreateQrError, shopName: string | undefined): string {
   switch (error) {
@@ -81,7 +85,8 @@ export function NewQrForm(props: Props) {
   const { createQr, loading, error } = useCreateQr();
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
   const [notes, setNotes] = useState("");
-  const [plan, setPlan] = useState<PlanChoice | null>(props.trialUse ? null : "trial");
+  const [plan, setPlan] = useState<PlanChoice>(props.trialUse ? "basic" : "trial");
+  const [openingCheckout, setOpeningCheckout] = useState(false);
   const [missingPlace, setMissingPlace] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -90,9 +95,16 @@ export function NewQrForm(props: Props) {
       setMissingPlace(true);
       return;
     }
-    if (plan !== "trial") return;
     const qr = await createQr({ placeId: place.placeId, notes, plan, sessionToken: search.sessionToken });
-    if (qr) router.push(`/app/qr/${qr.id}`);
+    if (!qr) return;
+    if (plan === "trial") {
+      router.push(`/app/qr/${qr.id}`);
+    } else if (qr.checkoutUrl) {
+      setOpeningCheckout(true);
+      window.location.assign(qr.checkoutUrl);
+    } else {
+      router.push(`/app/qr/${qr.id}?checkout=failed`);
+    }
   }
 
   function selectPlace(selected: PlaceSuggestion) {
@@ -148,10 +160,10 @@ export function NewQrForm(props: Props) {
       {error && <Alert variant="destructive">{errorMessage(error, place?.name)}</Alert>}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" size="lg" className="w-full" disabled={loading || plan === null}>
-          {loading ? "Creating…" : "Create QR and start trial"}
+        <Button type="submit" size="lg" className="w-full" disabled={loading || openingCheckout}>
+          {openingCheckout ? "Opening checkout…" : loading ? "Creating…" : SUBMIT[plan].label}
         </Button>
-        <p className="text-center text-sm text-zinc-500">Your QR is ready to download right away.</p>
+        <p className="text-center text-sm text-zinc-500">{SUBMIT[plan].note}</p>
       </div>
     </form>
   );

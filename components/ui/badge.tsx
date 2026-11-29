@@ -1,4 +1,4 @@
-type Variant = "default" | "outline" | "success" | "danger";
+type Variant = "default" | "outline" | "success" | "danger" | "info";
 
 type Props = React.HTMLAttributes<HTMLSpanElement> & { variant?: Variant };
 
@@ -7,6 +7,7 @@ const variants: Record<Variant, string> = {
   outline: "border border-zinc-300 text-zinc-400",
   success: "border border-green-500 text-green-600",
   danger: "border border-red-500 text-red-600",
+  info: "border border-blue-500 text-blue-600",
 };
 
 export function Badge({ variant = "outline", className = "", children, ...props }: Props) {

@@ -58,16 +58,36 @@ describe("NewQrForm", () => {
     });
   });
 
-  it("disables the trial once the account has used it", () => {
+  it("disables the trial once the account has used it and starts on Basic", () => {
     render(<NewQrForm trialUse={{ date: "Nov 2", qrName: "Joe's Pizza" }} limits={LIMITS} />);
     expect(screen.getByRole("radio", { name: /free trial/i })).toHaveProperty("disabled", true);
     expect(screen.getByText("You used your free trial on Joe's Pizza on Nov 2.")).toBeDefined();
-    expect(screen.getByRole("button", { name: /create qr and start trial/i })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("radio", { name: /basic/i })).toHaveProperty("checked", true);
+    expect(screen.getByRole("button", { name: "Continue to payment · $20" })).toBeDefined();
   });
 
-  it("shows Basic and Assisted as not yet available", () => {
+  it("sends a paid plan to Stripe checkout", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    mockCreateQr.mockResolvedValue({ id: "biz_1", slug: "joes-ab12", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_1" });
     render(<NewQrForm trialUse={null} limits={LIMITS} />);
-    expect(screen.getByRole("radio", { name: /basic/i })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("radio", { name: /assisted/i })).toHaveProperty("disabled", true);
+
+    fireEvent.mouseDown(screen.getByRole("option", { name: /joe's pizza/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /assisted/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to payment · $5/mo" }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_1"));
+    expect(mockCreateQr).toHaveBeenCalledWith(expect.objectContaining({ plan: "assisted" }));
+    expect(screen.getByRole("button", { name: /opening checkout/i })).toHaveProperty("disabled", true);
+    vi.unstubAllGlobals();
+  });
+
+  it("opens the saved QR when checkout couldn't start", async () => {
+    mockCreateQr.mockResolvedValue({ id: "biz_1", slug: "joes-ab12", checkoutUrl: null });
+    render(<NewQrForm trialUse={null} limits={LIMITS} />);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /joe's pizza/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /basic/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to payment · $20" }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/app/qr/biz_1?checkout=failed"));
   });
 });
