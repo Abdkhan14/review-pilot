@@ -1,13 +1,17 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/app/BackLink";
 import { qrSummary } from "@/components/app/qr-summary";
 import { db } from "@/lib/db";
-import { findUserDetail } from "@/lib/admin-users";
+import { findUserDetail, isBanned } from "@/lib/admin-users";
 import { listOwned } from "@/lib/business-repo";
 import { shortDate } from "@/lib/format";
 import { effectivePlan } from "@/lib/plan";
+import { getSessionUser } from "@/lib/session";
 import { getLimits } from "@/lib/settings";
 import { stripeDashboardUrl } from "@/lib/stripe";
+import { BanNotice } from "./BanNotice";
+import { UserActions } from "./UserActions";
 import { UserFacts } from "./UserFacts";
 import { UserQrList } from "./UserQrList";
 
@@ -20,7 +24,12 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const user = await findUserDetail(db, id);
   if (!user) notFound();
-  const [qrs, limits] = await Promise.all([listOwned(db, user.id), getLimits(db)]);
+  const [qrs, limits, me] = await Promise.all([
+    listOwned(db, user.id),
+    getLimits(db),
+    getSessionUser(await headers()),
+  ]);
+  const banned = isBanned(user, new Date());
 
   const providers = user.accounts.map(({ providerId }) => PROVIDER_NAMES[providerId] ?? providerId);
   const subtitle = [user.name, ...providers, `joined ${shortDate(user.createdAt)}`].join(" · ");
@@ -32,6 +41,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
         <h1 className="text-xl font-semibold text-zinc-900">{user.email}</h1>
         <p className="mt-1 text-sm text-zinc-600">{subtitle}</p>
       </div>
+      {banned && <BanNotice reason={user.banReason} until={user.banExpires && shortDate(user.banExpires)} />}
       <UserFacts
         role={user.role}
         trialUsedOn={user.trialUsedAt && shortDate(user.trialUsedAt)}
@@ -41,6 +51,12 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             : null
         }
         sessionUserAgents={user.sessions.map((session) => session.userAgent)}
+      />
+      <UserActions
+        user={{ id: user.id, email: user.email, firstName: user.name.split(" ")[0] }}
+        banned={banned}
+        isAdmin={user.role === "admin"}
+        isYou={user.id === me?.id}
       />
       <UserQrList
         qrs={qrs.map((qr) => {
