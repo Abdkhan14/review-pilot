@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { execSync } from "child_process";
 import { PrismaClient } from "@prisma/client";
 import { rmSync } from "fs";
-import { getLimits, handoffCap, DEFAULT_LIMITS } from "./settings";
+import { getLimits, handoffCap, listSettings, saveSettings, DEFAULT_LIMITS } from "./settings";
 
 const DB_PATH = `./prisma/test-settings-${Date.now()}.db`;
 const DB_URL = `file:${DB_PATH}`;
@@ -78,5 +78,21 @@ describe("handoffCap", () => {
 
   it("is null when limits are turned off for the QR", () => {
     expect(handoffCap({ dailyHandoffLimit: 10, limitsDisabled: true }, limits)).toBeNull();
+  });
+});
+
+describe("saveSettings and listSettings", () => {
+  it("overrides a limit with a row, and null deletes the row to bring back the default", async () => {
+    await saveSettings(db, { "trial.generationLimit": 10 });
+
+    const changed = (await listSettings(db)).find((row) => row.key === "trial.generationLimit");
+    expect(changed).toEqual({ key: "trial.generationLimit", value: 10, defaultValue: 5, changed: true });
+    expect((await getLimits(db))["trial.generationLimit"]).toBe(10);
+
+    await saveSettings(db, { "trial.generationLimit": null });
+
+    const reset = (await listSettings(db)).find((row) => row.key === "trial.generationLimit");
+    expect(reset).toEqual({ key: "trial.generationLimit", value: 5, defaultValue: 5, changed: false });
+    expect(await db.appSetting.count({ where: { key: "trial.generationLimit" } })).toBe(0);
   });
 });
