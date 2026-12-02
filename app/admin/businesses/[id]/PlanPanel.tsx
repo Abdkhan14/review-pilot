@@ -6,6 +6,7 @@ import { shortDate } from "@/lib/format";
 import { SPONSORED_PLAN_NAMES, effectivePlan, isLiveSubscription, planReason } from "@/lib/plan";
 import type { AppLimits } from "@/lib/settings";
 import { stripeDashboardUrl } from "@/lib/stripe";
+import { CancelNowButton } from "./CancelNowButton";
 
 type Props = { qr: Business; limits: AppLimits };
 
@@ -43,6 +44,12 @@ export function PlanPanel({ qr, limits }: Props) {
         <Fact label="Basic paid">{qr.basicPaidAt ? shortDate(qr.basicPaidAt) : "no"}</Fact>
         <Fact label="Sponsored">{SPONSORED_PLAN_NAMES[qr.sponsoredPlan ?? ""] ?? "none"}</Fact>
       </dl>
+      {isLiveSubscription(qr.subscriptionStatus) && (
+        <CancelNowButton
+          qrId={qr.id}
+          planAfterwards={effectivePlan({ ...qr, subscriptionStatus: "canceled" }, limits)}
+        />
+      )}
     </AdminPanel>
   );
 }
