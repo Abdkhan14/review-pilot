@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { findUserDetail, isBanned } from "@/lib/admin-users";
 import { listOwned } from "@/lib/business-repo";
 import { shortDate } from "@/lib/format";
-import { effectivePlan } from "@/lib/plan";
+import { effectivePlan, isLiveSubscription } from "@/lib/plan";
 import { getSessionUser } from "@/lib/session";
 import { getLimits } from "@/lib/settings";
 import { stripeDashboardUrl } from "@/lib/stripe";
@@ -57,6 +57,10 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
         banned={banned}
         isAdmin={user.role === "admin"}
         isYou={user.id === me?.id}
+        deletion={{
+          qrCount: qrs.length,
+          liveSubscriptionCount: qrs.filter((qr) => isLiveSubscription(qr.subscriptionStatus)).length,
+        }}
       />
       <UserQrList
         qrs={qrs.map((qr) => {

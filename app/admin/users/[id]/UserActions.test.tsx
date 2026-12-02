@@ -4,11 +4,18 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/hooks/useUserAdmin", () => ({ useUserAdmin: () => ({ pending: null }) }));
+vi.mock("@/hooks/useDeleteUser", () => ({ useDeleteUser: () => ({ loading: false }) }));
 
 import { UserActions } from "./UserActions";
 
 const MARIA = { id: "maria", email: "maria@joespizza.com", firstName: "Maria" };
-const BASE = { user: MARIA, banned: false, isAdmin: false, isYou: false };
+const BASE = {
+  user: MARIA,
+  banned: false,
+  isAdmin: false,
+  isYou: false,
+  deletion: { qrCount: 5, liveSubscriptionCount: 2 },
+};
 
 afterEach(cleanup);
 

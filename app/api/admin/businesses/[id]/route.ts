@@ -1,7 +1,8 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
-import { findById, update, remove } from "@/lib/business-repo";
+import { findById, update } from "@/lib/business-repo";
 import { db } from "@/lib/db";
+import { deleteQr } from "@/lib/delete-account";
 import { parseUpdateBusinessInput } from "@/lib/update-business-input";
 import { requireAdmin } from "@/lib/require-admin";
 
@@ -39,6 +40,6 @@ export async function DELETE(
   const existing = await findById(db, id);
   if (!existing) return new NextResponse(null, { status: 404 });
 
-  await remove(db, id);
+  await deleteQr(db, existing);
   return new NextResponse(null, { status: 204 });
 }
