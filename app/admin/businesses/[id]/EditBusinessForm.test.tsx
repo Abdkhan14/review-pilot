@@ -32,6 +32,18 @@ describe("EditBusinessForm", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
+  it("hides the tier for owned QRs and saves only the shop notes", async () => {
+    mockUpdateBusiness.mockResolvedValue({ slug: defaultProps.slug, tier: "OWNED" });
+    render(<EditBusinessForm {...defaultProps} initialTier={null} />);
+    expect(screen.queryByLabelText("Tier")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Shop notes (optional)"), { target: { value: "Try the knots" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(mockUpdateBusiness).toHaveBeenCalledWith(defaultProps.id, { customInstructions: "Try the knots" }),
+    );
+  });
+
   it("links to the scan URL the QR code opens", () => {
     render(<EditBusinessForm {...defaultProps} />);
     const link = screen.getByRole("link", { name: defaultProps.scanUrl });

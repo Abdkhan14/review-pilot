@@ -1,3 +1,4 @@
+import { Fact } from "@/components/admin/Fact";
 import { deviceName } from "@/lib/user-agent";
 
 type Props = {
@@ -6,15 +7,6 @@ type Props = {
   stripeCustomer: { id: string; url: string } | null;
   sessionUserAgents: (string | null)[];
 };
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-1.5 text-sm">
-      <dt className="text-zinc-600">{label}</dt>
-      <dd className="text-right text-zinc-900">{children}</dd>
-    </div>
-  );
-}
 
 function sessionsText(userAgents: (string | null)[]): string {
   if (userAgents.length === 0) return "none";

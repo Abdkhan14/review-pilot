@@ -6,7 +6,7 @@ import { PrismaClient } from "@prisma/client";
 vi.mock("server-only", () => ({}));
 
 import { DEFAULT_LIMITS } from "./settings";
-import { findUserDetail, isBanned, listUserSummaries } from "./admin-users";
+import { canLogInAs, findUserDetail, isBanned, listUserSummaries } from "./admin-users";
 
 const DB_PATH = `./prisma/test-admin-users-${Date.now()}.db`;
 const DB_URL = `file:${DB_PATH}`;
@@ -90,5 +90,13 @@ describe("isBanned", () => {
     expect(isBanned({ banned: true, banExpires: LATER }, NOW)).toBe(true);
     expect(isBanned({ banned: true, banExpires: EARLIER }, NOW)).toBe(false);
     expect(isBanned({ banned: false, banExpires: null }, NOW)).toBe(false);
+  });
+});
+
+describe("canLogInAs", () => {
+  it("allows only users who aren't banned or admins", () => {
+    expect(canLogInAs({ banned: false, role: "user" })).toBe(true);
+    expect(canLogInAs({ banned: true, role: "user" })).toBe(false);
+    expect(canLogInAs({ banned: false, role: "admin" })).toBe(false);
   });
 });

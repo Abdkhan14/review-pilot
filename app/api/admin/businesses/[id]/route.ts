@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findById, update } from "@/lib/business-repo";
 import { db } from "@/lib/db";
 import { deleteQr } from "@/lib/delete-account";
-import { parseUpdateBusinessInput } from "@/lib/update-business-input";
+import { ownershipMismatch, parseUpdateBusinessInput } from "@/lib/update-business-input";
 import { requireAdmin } from "@/lib/require-admin";
 
 export async function PATCH(
@@ -23,6 +23,12 @@ export async function PATCH(
 
   const existing = await findById(db, id);
   if (!existing) return new NextResponse(null, { status: 404 });
+
+  const mismatch = ownershipMismatch(existing, parsed.input);
+  if (mismatch) return NextResponse.json({ error: mismatch }, { status: 400 });
+  if (parsed.input.restartTrial && !existing.trialStartedAt) {
+    return NextResponse.json({ error: "no_trial" }, { status: 409 });
+  }
 
   const updated = await update(db, id, parsed.input);
   return NextResponse.json({ slug: updated.slug, tier: updated.tier });

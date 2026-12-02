@@ -37,6 +37,11 @@ export function isBanned(user: Pick<User, "banned" | "banExpires">, now: Date): 
   return user.banExpires === null || user.banExpires > now;
 }
 
+/** The admin plugin refuses to log in as an admin, and a banned user can't have a session. */
+export function canLogInAs(user: { banned: boolean; role: string | null }): boolean {
+  return !user.banned && user.role !== "admin";
+}
+
 function countPlans(qrs: PlanFields[], limits: AppLimits): PlanCount[] {
   const counts = new Map<Plan, number>();
   for (const qr of qrs) {
@@ -97,4 +102,15 @@ export async function findUserDetail(db: PrismaClient, id: string, now = new Dat
       },
     },
   });
+}
+
+/** A QR owner for the admin's QR page; null when the account no longer exists. */
+export async function findOwnerSummary(db: PrismaClient, ownerId: string, now = new Date()) {
+  const [user, qrCount] = await Promise.all([
+    db.user.findUnique({ where: { id: ownerId } }),
+    db.business.count({ where: { ownerId } }),
+  ]);
+  if (!user) return null;
+  const { id, name, email, role } = user;
+  return { id, name, email, role, qrCount, banned: isBanned(user, now) };
 }

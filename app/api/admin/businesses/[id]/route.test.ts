@@ -58,9 +58,9 @@ describe("PATCH /api/admin/businesses/[id]", () => {
     expect(mockFindById).not.toHaveBeenCalled();
   });
 
-  it("returns 400 for a missing tier", async () => {
+  it("returns 400 when there's nothing to update", async () => {
     mockSession.mockResolvedValue(ADMIN);
-    const res = await makePatch("cuid-1", { customInstructions: "hi" });
+    const res = await makePatch("cuid-1", {});
     expect(res.status).toBe(400);
     expect(mockFindById).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -129,6 +129,44 @@ describe("PATCH /api/admin/businesses/[id]", () => {
     const res = await makePatch("cuid-1", { tier: "SAAS", slug: "hacked-slug" });
     expect(res.status).toBe(200);
     expect((await res.json()).slug).toBe(originalSlug);
+  });
+});
+
+describe("PATCH /api/admin/businesses/[id] on owned QRs", () => {
+  const OWNED = { id: "qr-1", slug: "joes-ab12", ownerId: "maria", trialStartedAt: new Date("2026-11-02") };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSession.mockResolvedValue(ADMIN);
+    mockFindById.mockResolvedValue(OWNED as never);
+    mockUpdate.mockResolvedValue({ slug: OWNED.slug, tier: "OWNED" } as never);
+  });
+
+  it("refuses a tier on an owned QR", async () => {
+    const res = await makePatch("qr-1", { tier: "SAAS" });
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("refuses plan fields on an old business", async () => {
+    mockFindById.mockResolvedValue({ ...OWNED, ownerId: null } as never);
+    const res = await makePatch("qr-1", { sponsoredPlan: "BASIC" });
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("sponsors, sets limits and restarts the trial", async () => {
+    const body = { sponsoredPlan: "ASSISTED", dailyHandoffLimit: 10, limitsDisabled: false, restartTrial: true };
+    const res = await makePatch("qr-1", body);
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith(expect.anything(), "qr-1", body);
+  });
+
+  it("returns 409 when restarting a trial that never started", async () => {
+    mockFindById.mockResolvedValue({ ...OWNED, trialStartedAt: null } as never);
+    const res = await makePatch("qr-1", { restartTrial: true });
+    expect(res.status).toBe(409);
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,7 @@ import {
   canTestScan,
   effectivePlan,
   planCardState,
+  planReason,
   scanOutcome,
   trialRemaining,
   type PlanFields,
@@ -78,6 +79,24 @@ describe("planCardState", () => {
     ["trial ended", onTrial({ trialHandoffs: 2 }), "inactive"],
   ])("%s", (_name, fields, state) => {
     expect(planCardState(fields, LIMITS)).toBe(state);
+  });
+});
+
+describe("planReason", () => {
+  const DEC_20 = new Date("2026-12-20T00:00:00Z");
+
+  it.each<[string, PlanFields, string]>([
+    ["Assisted", qr({ subscriptionStatus: "active" }), "subscription active"],
+    ["ending", qr({ subscriptionStatus: "active", cancelAtPeriodEnd: true }), "subscription ends Dec 20"],
+    ["card failed", qr({ subscriptionStatus: "past_due" }), "card failed, Stripe retrying"],
+    ["sponsored", qr({ sponsoredPlan: "BASIC" }), "sponsored"],
+    ["Basic", qr({ basicPaidAt: NOV_2 }), "one-time payment"],
+    ["fell back", qr({ subscriptionStatus: "canceled", basicPaidAt: NOV_2 }), "Assisted ended, Basic paid"],
+    ["trial", onTrial({ trialGenerations: 2, trialHandoffs: 1 }), "trial, 3 generations and 1 handoff left"],
+    ["trial used up", onTrial({ trialHandoffs: 2 }), "trial used up"],
+    ["no plan", qr(), "never had a plan"],
+  ])("%s", (_name, fields, reason) => {
+    expect(planReason({ ...fields, currentPeriodEnd: DEC_20 }, LIMITS)).toBe(reason);
   });
 });
 

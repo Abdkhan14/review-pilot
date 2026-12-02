@@ -11,8 +11,8 @@ import { DeleteUserDialog, type DeletionCounts } from "./DeleteUserDialog";
 type Props = {
   user: { id: string; email: string; firstName: string };
   banned: boolean;
-  /** The plugin can't log in as admins, and an admin can't act on themselves. */
-  isAdmin: boolean;
+  canLogInAs: boolean;
+  /** An admin can't ban, delete or log in as themselves. */
   isYou: boolean;
   deletion: DeletionCounts;
 };
@@ -37,11 +37,11 @@ function UnbanButton({ userId }: { userId: string }) {
   );
 }
 
-export function UserActions({ user, banned, isAdmin, isYou, deletion }: Props) {
+export function UserActions({ user, banned, canLogInAs, isYou, deletion }: Props) {
   if (isYou) return null;
   return (
     <div className="flex flex-col gap-3">
-      {!banned && !isAdmin && (
+      {canLogInAs && (
         <LogInAsButton userId={user.id} label={`Log in as ${user.firstName}`} className="w-full" />
       )}
       <div className="flex gap-3">

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import type { SponsoredPlan } from "./plan";
 import { makeSlug } from "./slug";
 
 export type CreateBusinessInput = {
@@ -12,8 +13,14 @@ export type CreateBusinessInput = {
 };
 
 export type UpdateBusinessInput = {
-  tier: "BASIC" | "SAAS";
+  tier?: "BASIC" | "SAAS";
   customInstructions?: string | null;
+  sponsoredPlan?: SponsoredPlan | null;
+  /** Null falls back to the global setting. */
+  dailyHandoffLimit?: number | null;
+  limitsDisabled?: boolean;
+  /** Sets the trial's generation and handoff counts back to zero. */
+  restartTrial?: true;
 };
 
 export async function create(db: PrismaClient, input: CreateBusinessInput) {
@@ -36,10 +43,11 @@ export async function findById(db: PrismaClient, id: string) {
 export async function update(
   db: PrismaClient,
   id: string,
-  input: UpdateBusinessInput
+  { restartTrial, ...fields }: UpdateBusinessInput
 ) {
   // slug is intentionally excluded — update never touches it
-  return db.business.update({ where: { id }, data: input });
+  const trialReset = restartTrial ? { trialGenerations: 0, trialHandoffs: 0 } : {};
+  return db.business.update({ where: { id }, data: { ...fields, ...trialReset } });
 }
 
 export async function list(db: PrismaClient) {

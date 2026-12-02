@@ -12,7 +12,8 @@ type Props = {
   name: string;
   slug: string;
   scanUrl: string;
-  initialTier: "BASIC" | "SAAS";
+  /** Null for owned QRs, whose plan comes from payments rather than a tier. */
+  initialTier: "BASIC" | "SAAS" | null;
   initialCustomInstructions: string | null;
 };
 
@@ -27,7 +28,8 @@ export default function EditBusinessForm({
   const router = useRouter();
   const { updateBusiness, loading, error } = useUpdateBusiness();
 
-  const [tier, setTier] = useState<"BASIC" | "SAAS" | "">(initialTier);
+  const hasTier = initialTier !== null;
+  const [tier, setTier] = useState<"BASIC" | "SAAS" | "">(initialTier ?? "");
   const [customInstructions, setCustomInstructions] = useState(
     initialCustomInstructions ?? ""
   );
@@ -36,7 +38,7 @@ export default function EditBusinessForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!tier) {
+    if (hasTier && !tier) {
       setFieldErrors(["Tier is required"]);
       return;
     }
@@ -44,7 +46,7 @@ export default function EditBusinessForm({
     setFieldErrors([]);
 
     const result = await updateBusiness(id, {
-      tier: tier as "BASIC" | "SAAS",
+      ...(hasTier && { tier: tier as "BASIC" | "SAAS" }),
       customInstructions: customInstructions.trim() || null,
     });
 
@@ -82,24 +84,28 @@ export default function EditBusinessForm({
         </a>
       </div>
 
-      <label htmlFor="tier" className="text-sm font-medium">
-        Tier
-      </label>
-      <div className="relative">
-        <select
-          id="tier"
-          value={tier}
-          onChange={(e) => setTier(e.target.value as "BASIC" | "SAAS" | "")}
-          className={`w-full appearance-none rounded-md border ${tokens.border} bg-white px-3 py-2 pr-8 text-sm outline-none focus:ring-1 focus:ring-zinc-400`}
-        >
-          <option value="">Select tier</option>
-          <option value="BASIC">BASIC</option>
-          <option value="SAAS">SAAS</option>
-        </select>
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400">
-          ▾
-        </span>
-      </div>
+      {hasTier && (
+        <>
+          <label htmlFor="tier" className="text-sm font-medium">
+            Tier
+          </label>
+          <div className="relative">
+            <select
+              id="tier"
+              value={tier}
+              onChange={(e) => setTier(e.target.value as "BASIC" | "SAAS" | "")}
+              className={`w-full appearance-none rounded-md border ${tokens.border} bg-white px-3 py-2 pr-8 text-sm outline-none focus:ring-1 focus:ring-zinc-400`}
+            >
+              <option value="">Select tier</option>
+              <option value="BASIC">BASIC</option>
+              <option value="SAAS">SAAS</option>
+            </select>
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400">
+              ▾
+            </span>
+          </div>
+        </>
+      )}
 
       <label htmlFor="customInstructions" className="text-sm font-medium">
         Shop notes (optional)

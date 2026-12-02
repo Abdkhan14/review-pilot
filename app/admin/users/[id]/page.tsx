@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/app/BackLink";
 import { qrSummary } from "@/components/app/qr-summary";
 import { db } from "@/lib/db";
-import { findUserDetail, isBanned } from "@/lib/admin-users";
+import { canLogInAs, findUserDetail, isBanned } from "@/lib/admin-users";
 import { listOwned } from "@/lib/business-repo";
 import { shortDate } from "@/lib/format";
 import { effectivePlan, isLiveSubscription } from "@/lib/plan";
@@ -55,7 +55,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
       <UserActions
         user={{ id: user.id, email: user.email, firstName: user.name.split(" ")[0] }}
         banned={banned}
-        isAdmin={user.role === "admin"}
+        canLogInAs={canLogInAs({ banned, role: user.role })}
         isYou={user.id === me?.id}
         deletion={{
           qrCount: qrs.length,

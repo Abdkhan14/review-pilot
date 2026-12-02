@@ -12,7 +12,7 @@ const MARIA = { id: "maria", email: "maria@joespizza.com", firstName: "Maria" };
 const BASE = {
   user: MARIA,
   banned: false,
-  isAdmin: false,
+  canLogInAs: true,
   isYou: false,
   deletion: { qrCount: 5, liveSubscriptionCount: 2 },
 };
@@ -27,14 +27,9 @@ describe("UserActions", () => {
   });
 
   it("hides log in as and offers unban while banned", () => {
-    render(<UserActions {...BASE} banned />);
+    render(<UserActions {...BASE} banned canLogInAs={false} />);
     expect(screen.queryByRole("button", { name: /log in as/i })).toBeNull();
     expect(screen.getByRole("button", { name: "Unban" })).toBeTruthy();
-  });
-
-  it("hides log in as for admins", () => {
-    render(<UserActions {...BASE} isAdmin />);
-    expect(screen.queryByRole("button", { name: /log in as/i })).toBeNull();
   });
 
   it("shows nothing on your own page", () => {
