@@ -14,6 +14,8 @@ const PRICE_ENV: Record<PaidPlan, string> = {
 /** Stripe's largest page size, so most customers' invoices come back in one request. */
 const INVOICE_PAGE_SIZE = 100;
 
+const DASHBOARD_URL = "https://dashboard.stripe.com";
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} env var is not set`);
@@ -30,6 +32,12 @@ let client: Stripe | undefined;
 export function stripeClient(): Stripe {
   client ??= new Stripe(requireEnv("STRIPE_SECRET_KEY"), { apiVersion: API_VERSION });
   return client;
+}
+
+/** A Stripe Dashboard page such as "customers/cus_123"; test keys open the test-mode Dashboard. */
+export function stripeDashboardUrl(path: string): string {
+  const mode = process.env.STRIPE_SECRET_KEY?.includes("_test_") ? "test/" : "";
+  return `${DASHBOARD_URL}/${mode}${path}`;
 }
 
 /** The user's Stripe customer, or null if they've never started a checkout. */
