@@ -48,6 +48,6 @@ describe("HomePage", () => {
     mockNewLanding.mockResolvedValue(true);
     await renderPage();
     expect(screen.getAllByRole("navigation").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: /google reviews/i })).toBeDefined();
+    expect(screen.getByRole("heading", { name: /make your own google review qr code/i })).toBeDefined();
   });
 });

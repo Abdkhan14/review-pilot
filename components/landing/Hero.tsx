@@ -16,7 +16,7 @@ export function Hero({ selfServe }: Props) {
           For local shops
         </p>
         <h1 className="text-4xl md:text-5xl font-bold tracking-tight leading-tight text-zinc-900 mb-4">
-          Google reviews, minus the hard part.
+          Make your own Google review QR code. Print it instantly.
         </h1>
         <p className="text-lg text-zinc-500 leading-relaxed mb-8">
           A QR on the counter. Customers pick a draft. They paste it on Google.
