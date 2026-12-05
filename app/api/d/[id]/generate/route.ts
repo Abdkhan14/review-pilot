@@ -11,6 +11,7 @@ import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import { writeReviewDrafts } from "@/lib/review-drafts";
 import { GenerationError } from "@/lib/generate-drafts";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
+import { reportError } from "@/lib/telemetry/errors";
 
 export async function POST(
   req: NextRequest,
@@ -80,6 +81,7 @@ export async function POST(
   } catch (err) {
     await releaseGeneration(db, session.id, session.placeId);
     if (err instanceof GenerationError) {
+      reportError(err, "openai", "generation");
       return NextResponse.json({ error: "generation_failed" }, { status: 500 });
     }
     throw err;

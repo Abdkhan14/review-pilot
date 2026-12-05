@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { findOwned } from "@/lib/business-repo";
 import { getSessionUser, type SessionUser } from "@/lib/session";
+import { bindBusiness } from "@/lib/telemetry/context";
 
 /** The signed-in user, or a 401 response to return as-is. */
 export async function requireUser(req: NextRequest): Promise<SessionUser | NextResponse> {
@@ -13,5 +14,8 @@ export async function requireUser(req: NextRequest): Promise<SessionUser | NextR
 export async function requireOwnedQr(req: NextRequest, id: string) {
   const user = await requireUser(req);
   if (user instanceof NextResponse) return user;
-  return (await findOwned(db, id, user.id)) ?? new NextResponse(null, { status: 404 });
+  const qr = await findOwned(db, id, user.id);
+  if (!qr) return new NextResponse(null, { status: 404 });
+  bindBusiness(qr);
+  return qr;
 }

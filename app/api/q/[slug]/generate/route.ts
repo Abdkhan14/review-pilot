@@ -13,6 +13,7 @@ import { getSessionUser } from "@/lib/session";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
 import { reserveTrialGeneration, releaseTrialGeneration } from "@/lib/usage";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
+import { reportError } from "@/lib/telemetry/errors";
 
 type OwnedQr = NonNullable<Awaited<ReturnType<typeof findOwnedBySlug>>>;
 
@@ -65,6 +66,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   } catch (err) {
     if (reserved) await releaseTrialGeneration(db, qr.id);
     if (err instanceof GenerationError) {
+      reportError(err, "openai", "generation");
       return NextResponse.json({ error: "generation_failed" }, { status: 500 });
     }
     throw err;

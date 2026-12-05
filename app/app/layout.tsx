@@ -5,6 +5,8 @@ import { stripeCustomerIdOf } from "@/lib/stripe";
 import { requireSignedIn } from "@/lib/session";
 import { AppHeader } from "@/components/app/AppHeader";
 import { ImpersonationBanner } from "@/components/app/ImpersonationBanner";
+import { TelemetryContext } from "@/components/telemetry/TelemetryContext";
+import { userAttributes } from "@/lib/telemetry/attributes";
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
   const user = await requireSignedIn("/app");
@@ -15,6 +17,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <TelemetryContext user={user} attributes={userAttributes(user)} />
       {user.impersonatedBy && <ImpersonationBanner userId={user.id} email={user.email} />}
       <AppHeader
         account={{

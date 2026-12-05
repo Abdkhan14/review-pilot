@@ -7,6 +7,7 @@ import { todayCount, isDailyCapped, nextUtcMidnightMs } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import { writeReviewDrafts } from "@/lib/review-drafts";
 import { GenerationError } from "@/lib/generate-drafts";
+import { reportError } from "@/lib/telemetry/errors";
 
 export async function POST(
   _req: NextRequest,
@@ -45,6 +46,7 @@ export async function POST(
     return NextResponse.json({ reviews, writeReviewUrl: business.writeReviewUrl });
   } catch (err) {
     if (err instanceof GenerationError) {
+      reportError(err, "openai", "generation");
       return NextResponse.json({ error: "generation failed" }, { status: 500 });
     }
     throw err;

@@ -8,6 +8,7 @@ import { effectivePlan, type PaidPlan } from "@/lib/plan";
 import { requireUser } from "@/lib/require-user";
 import { getLimits } from "@/lib/settings";
 import { checkoutForQr } from "@/lib/stripe";
+import { reportError } from "@/lib/telemetry/errors";
 
 const createSchema = z.object({
   placeId: z.string().min(1),
@@ -41,7 +42,7 @@ async function createPaid(input: CreateQrInput, plan: PaidPlan) {
   const qr = await createPaidQr(db, input);
   // The QR is saved either way; if Stripe fails the owner can retry checkout from its page.
   const checkoutUrl = await checkoutForQr(db, qr, plan).catch((err) => {
-    console.error("[stripe] checkout failed", err);
+    reportError(err, "stripe", "checkout");
     return null;
   });
   return NextResponse.json({ id: qr.id, slug: qr.slug, checkoutUrl }, { status: 201 });
@@ -60,7 +61,8 @@ export async function POST(req: NextRequest) {
   let snapshot;
   try {
     snapshot = await fetchPlaceDetails(placeId, sessionToken);
-  } catch {
+  } catch (err) {
+    reportError(err, "places", "place details");
     return NextResponse.json({ error: "place_failed" }, { status: 502 });
   }
 

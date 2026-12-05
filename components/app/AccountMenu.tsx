@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import * as Sentry from "@sentry/nextjs";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { useDeleteAccount } from "@/hooks/useDeleteAccount";
@@ -66,7 +67,14 @@ export function AccountMenu({ name, email, hasPaid, qrCount, liveSubscriptionCou
   }
 
   function signOut() {
-    authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
+    authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          Sentry.setUser(null);
+          router.push("/");
+        },
+      },
+    });
   }
 
   return (
