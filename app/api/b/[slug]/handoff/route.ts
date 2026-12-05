@@ -3,15 +3,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { findBySlug } from "@/lib/business-repo";
 import { db } from "@/lib/db";
 import { utcDay, todayCount, isDailyCapped, DAILY_HANDOFF_LIMIT } from "@/lib/handoff";
+import { bindBusiness, bindScan } from "@/lib/telemetry/context";
+import { trackHandoff } from "@/lib/telemetry/events";
 
-export async function POST(
-  _req: NextRequest,
+export const POST = trackHandoff(async (
+  req: NextRequest,
   ctx: { params: Promise<{ slug: string }> },
-) {
+) => {
   const { slug } = await ctx.params;
 
   const business = await findBySlug(db, slug);
   if (!business || business.ownerId) return new NextResponse(null, { status: 404 });
+  bindBusiness(business);
+  bindScan("b", false, req.headers);
   if (business.tier === "BASIC") return new NextResponse(null, { status: 403 });
 
   const now = new Date();
@@ -43,4 +47,4 @@ export async function POST(
   // count >= DAILY_HANDOFF_LIMIT and same day: leave the row unchanged
 
   return new NextResponse(null, { status: 204 });
-}
+});

@@ -5,14 +5,18 @@ import { findOwnedBySlug } from "@/lib/business-repo";
 import { effectivePlan } from "@/lib/plan";
 import { getLimits, handoffCap } from "@/lib/settings";
 import { recordDailyHandoff, recordTrialHandoff } from "@/lib/usage";
+import { bindBusiness, bindScan } from "@/lib/telemetry/context";
+import { trackHandoff } from "@/lib/telemetry/events";
 
-export async function POST(_req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
+export const POST = trackHandoff(async (req: NextRequest, ctx: { params: Promise<{ slug: string }> }) => {
   const { slug } = await ctx.params;
   const qr = await findOwnedBySlug(db, slug);
   if (!qr) return new NextResponse(null, { status: 404 });
 
   const limits = await getLimits(db);
   const plan = effectivePlan(qr, limits);
+  bindBusiness(qr, plan);
+  bindScan("q", false, req.headers);
 
   let counted: boolean;
   if (plan === "trial") {
@@ -24,4 +28,4 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ slug: str
   }
 
   return new NextResponse(null, { status: counted ? 204 : 429 });
-}
+});
