@@ -1,34 +1,77 @@
 "use client";
 
-import { MapPin, Search } from "lucide-react";
+import { Loader2, MapPin, Search } from "lucide-react";
 import { useRef } from "react";
-import type { PlaceSuggestion } from "@/hooks/usePlaceSearch";
+import { placesOf, type PlaceSearchState, type PlaceSuggestion } from "@/lib/place-search-state";
 import { cn } from "@/lib/utils";
+
+const LISTBOX_ID = "place-search-listbox";
 
 type Props = {
   label?: string;
   invalid?: boolean;
   query: string;
   onQueryChange: (q: string) => void;
-  suggestions: PlaceSuggestion[];
-  showDropdown: boolean;
+  /** The search's progress and results, from usePlaceSearch. */
+  state: PlaceSearchState;
   selected: PlaceSuggestion | null;
   onSelect: (place: PlaceSuggestion) => void;
   onClear: () => void;
 };
+
+type SuggestionListProps = {
+  /** Empty when the search found nothing, which the list says instead. */
+  places: PlaceSuggestion[];
+  onSelect: (place: PlaceSuggestion) => void;
+};
+
+function SuggestionList({ places, onSelect }: SuggestionListProps) {
+  return (
+    <ul
+      id={LISTBOX_ID}
+      role="listbox"
+      className="absolute z-10 mt-1 w-full bg-white border border-zinc-200 rounded-lg shadow-[0_12px_24px_-12px_rgba(24,24,27,0.2)] overflow-hidden py-1.5"
+    >
+      {places.map((place) => (
+        <li
+          key={place.placeId}
+          role="option"
+          aria-selected="false"
+          onMouseDown={() => onSelect(place)}
+          className="cursor-pointer px-2.5 py-2.5 hover:bg-zinc-100 rounded-md mx-1.5"
+        >
+          <p className="text-sm font-semibold text-zinc-900 truncate">{place.name}</p>
+          <p className="text-xs text-zinc-600 truncate">{place.address}</p>
+        </li>
+      ))}
+      {places.length === 0 ? (
+        <li role="presentation" className="px-4 py-2.5 text-sm text-zinc-600">
+          No shops found. Try the full name.
+        </li>
+      ) : (
+        <li role="presentation" className="flex justify-end px-2.5 pt-1.5 pb-0.5">
+          <span className="text-xs text-zinc-500">Results from Google</span>
+        </li>
+      )}
+    </ul>
+  );
+}
 
 export function PlaceSearch({
   label = "Your shop on Google",
   invalid = false,
   query,
   onQueryChange,
-  suggestions,
-  showDropdown,
+  state,
   selected,
   onSelect,
   onClear,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestions = placesOf(state);
+  const searching = state.status === "loading";
+  const noMatches = state.status === "results" && suggestions.length === 0;
+  const showDropdown = !selected && (suggestions.length > 0 || noMatches);
 
   function handleClear() {
     onClear();
@@ -64,7 +107,11 @@ export function PlaceSearch({
             invalid ? "border-red-500" : "border-zinc-300",
           )}
         >
-          <Search className="size-4 text-zinc-500 shrink-0" />
+          {searching ? (
+            <Loader2 className="size-4 text-zinc-500 shrink-0 animate-spin" aria-hidden />
+          ) : (
+            <Search className="size-4 text-zinc-500 shrink-0" aria-hidden />
+          )}
           <input
             ref={inputRef}
             type="text"
@@ -75,37 +122,16 @@ export function PlaceSearch({
             className="flex-1 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 outline-none"
             aria-label="Search for your business on Google"
             aria-autocomplete="list"
-            aria-controls="place-search-listbox"
+            aria-controls={LISTBOX_ID}
             aria-expanded={showDropdown}
+            aria-busy={searching}
             aria-invalid={invalid}
             role="combobox"
           />
         </div>
       )}
 
-      {showDropdown && suggestions.length > 0 && (
-        <ul
-          id="place-search-listbox"
-          role="listbox"
-          className="absolute z-10 mt-1 w-full bg-white border border-zinc-200 rounded-lg shadow-[0_12px_24px_-12px_rgba(24,24,27,0.2)] overflow-hidden py-1.5"
-        >
-          {suggestions.map((place) => (
-            <li
-              key={place.placeId}
-              role="option"
-              aria-selected="false"
-              onMouseDown={() => onSelect(place)}
-              className="cursor-pointer px-2.5 py-2.5 hover:bg-zinc-100 rounded-md mx-1.5"
-            >
-              <p className="text-sm font-semibold text-zinc-900 truncate">{place.name}</p>
-              <p className="text-xs text-zinc-600 truncate">{place.address}</p>
-            </li>
-          ))}
-          <li className="flex justify-end px-2.5 pt-1.5 pb-0.5">
-            <span className="text-xs text-zinc-500">Results from Google</span>
-          </li>
-        </ul>
-      )}
+      {showDropdown && <SuggestionList places={suggestions} onSelect={onSelect} />}
     </div>
   );
 }

@@ -38,9 +38,6 @@ export function DemoWidget() {
     search.reset();
   }
 
-  const suggestions =
-    search.state.status === "results" ? search.state.places : [];
-
   const hasResult = demoState.status === "result";
   const isLoading = demoState.status === "loading";
   const canSubmit = !!selectedPlace && notes.trim().length > 0 && !isLoading;
@@ -57,8 +54,7 @@ export function DemoWidget() {
               <PlaceSearch
                 query={search.query}
                 onQueryChange={search.setQuery}
-                suggestions={suggestions}
-                showDropdown={!selectedPlace && search.state.status === "results"}
+                state={search.state}
                 selected={selectedPlace}
                 onSelect={handleSelect}
                 onClear={handleClearPlace}

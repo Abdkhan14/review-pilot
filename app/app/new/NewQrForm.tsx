@@ -120,8 +120,7 @@ export function NewQrForm(props: Props) {
           label="Shop name on Google"
           query={search.query}
           onQueryChange={search.setQuery}
-          suggestions={search.state.status === "results" ? search.state.places : []}
-          showDropdown={!place && search.state.status === "results"}
+          state={search.state}
           selected={place}
           onSelect={selectPlace}
           onClear={() => setPlace(null)}
