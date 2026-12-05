@@ -1,0 +1,33 @@
+name: Check OpenAI models
+
+# Fails, and opens a Sentry issue through the cron monitor, when a model in the
+# fallback chain is gone or shuts down within 60 days.
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Sentry CLI
+        run: curl -fsS https://cli.sentry.dev/install | SENTRY_INSTALL_DIR="$HOME/.local/bin" bash -s -- --no-modify-path --no-completions --no-agent-skills
+
+      # Unset OPENAI_MODEL / OPENAI_FALLBACK_MODELS variables fall back to the same defaults as the app.
+      - name: Check models, reporting to the check-models cron monitor
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_FALLBACK_MODELS: ${{ vars.OPENAI_FALLBACK_MODELS }}
+        run: '"$HOME/.local/bin/sentry" monitor run check-models -- npm run check-models'
