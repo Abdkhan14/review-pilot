@@ -1,11 +1,7 @@
 "use client";
 import { useState } from "react";
+import type { UpdateBusinessInput } from "@/lib/business-repo";
 import { api } from "./api";
-
-type UpdateInput = {
-  tier: "BASIC" | "SAAS";
-  customInstructions?: string | null;
-};
 
 type UpdateResult = { slug: string; tier: string };
 
@@ -16,7 +12,7 @@ export function useUpdateBusiness() {
 
   async function updateBusiness(
     id: string,
-    input: UpdateInput
+    input: UpdateBusinessInput
   ): Promise<UpdateResult | null> {
     setLoading(true);
     setError(null);

@@ -8,6 +8,8 @@ export type SessionUser = {
   name: string;
   email: string;
   role: string | null;
+  /** The admin's user id, set only while an admin is logged in as this user. */
+  impersonatedBy?: string;
 };
 
 /** The signed-in user for these request headers, or null when signed out. */
@@ -15,7 +17,7 @@ export async function getSessionUser(headers: Headers): Promise<SessionUser | nu
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
   const { id, name, email, role } = session.user;
-  return { id, name, email, role: role ?? null };
+  return { id, name, email, role: role ?? null, impersonatedBy: session.session.impersonatedBy ?? undefined };
 }
 
 /** The signed-in user for a page; signed-out visitors go to sign-in and come back to callbackURL. */

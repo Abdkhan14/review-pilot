@@ -11,7 +11,7 @@ import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import {
   PLAN_PRICES,
-  SPONSORED_PLAN,
+  SPONSORED_PLAN_NAMES,
   effectivePlan,
   isLiveSubscription,
   isPaidPlan,
@@ -43,11 +43,6 @@ function inactiveReason(qr: PlanFields, limits: AppLimits): string {
     ? `Your trial ended after ${limits["trial.handoffLimit"]} handoffs.`
     : `Your trial ended after ${limits["trial.generationLimit"]} generations.`;
 }
-
-const SPONSORED_NAMES: Record<string, "Basic" | "Assisted"> = {
-  [SPONSORED_PLAN.basic]: "Basic",
-  [SPONSORED_PLAN.assisted]: "Assisted",
-};
 
 function deleteConsequences(qr: PlanFields): string[] {
   const lines: string[] = [];
@@ -118,7 +113,7 @@ export default async function QrDetailsPage({
             billing={{
               basicPaidOn: qr.basicPaidAt && shortDate(qr.basicPaidAt),
               periodEndsOn: qr.currentPeriodEnd && shortDate(qr.currentPeriodEnd),
-              sponsoredPlan: SPONSORED_NAMES[qr.sponsoredPlan ?? ""] ?? null,
+              sponsoredPlan: SPONSORED_PLAN_NAMES[qr.sponsoredPlan ?? ""] ?? null,
             }}
             trial={{
               started: qr.trialStartedAt !== null,

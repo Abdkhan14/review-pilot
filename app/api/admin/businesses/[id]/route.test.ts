@@ -2,11 +2,13 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("@/lib/business-repo", () => ({ findById: vi.fn(), update: vi.fn(), remove: vi.fn() }));
+vi.mock("@/lib/business-repo", () => ({ findById: vi.fn(), update: vi.fn() }));
+vi.mock("@/lib/delete-account", () => ({ deleteQr: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 
 import { getSessionUser } from "@/lib/session";
 import * as repo from "@/lib/business-repo";
+import { deleteQr } from "@/lib/delete-account";
 import { NextRequest } from "next/server";
 import { PATCH, DELETE } from "./route";
 
@@ -15,7 +17,7 @@ const ADMIN = { id: "u1", name: "Admin", email: "admin@example.com", role: "admi
 const USER = { id: "u2", name: "Maria", email: "maria@joespizza.com", role: "user" };
 const mockFindById = vi.mocked(repo.findById);
 const mockUpdate = vi.mocked(repo.update);
-const mockRemove = vi.mocked(repo.remove);
+const mockDeleteQr = vi.mocked(deleteQr);
 
 function makeDelete(id: string): Promise<Response> {
   const req = new NextRequest(`http://localhost/api/admin/businesses/${id}`, {
@@ -56,9 +58,9 @@ describe("PATCH /api/admin/businesses/[id]", () => {
     expect(mockFindById).not.toHaveBeenCalled();
   });
 
-  it("returns 400 for a missing tier", async () => {
+  it("returns 400 when there's nothing to update", async () => {
     mockSession.mockResolvedValue(ADMIN);
-    const res = await makePatch("cuid-1", { customInstructions: "hi" });
+    const res = await makePatch("cuid-1", {});
     expect(res.status).toBe(400);
     expect(mockFindById).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -130,6 +132,44 @@ describe("PATCH /api/admin/businesses/[id]", () => {
   });
 });
 
+describe("PATCH /api/admin/businesses/[id] on owned QRs", () => {
+  const OWNED = { id: "qr-1", slug: "joes-ab12", ownerId: "maria", trialStartedAt: new Date("2026-11-02") };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSession.mockResolvedValue(ADMIN);
+    mockFindById.mockResolvedValue(OWNED as never);
+    mockUpdate.mockResolvedValue({ slug: OWNED.slug, tier: "OWNED" } as never);
+  });
+
+  it("refuses a tier on an owned QR", async () => {
+    const res = await makePatch("qr-1", { tier: "SAAS" });
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("refuses plan fields on an old business", async () => {
+    mockFindById.mockResolvedValue({ ...OWNED, ownerId: null } as never);
+    const res = await makePatch("qr-1", { sponsoredPlan: "BASIC" });
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("sponsors, sets limits and restarts the trial", async () => {
+    const body = { sponsoredPlan: "ASSISTED", dailyHandoffLimit: 10, limitsDisabled: false, restartTrial: true };
+    const res = await makePatch("qr-1", body);
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith(expect.anything(), "qr-1", body);
+  });
+
+  it("returns 409 when restarting a trial that never started", async () => {
+    mockFindById.mockResolvedValue({ ...OWNED, trialStartedAt: null } as never);
+    const res = await makePatch("qr-1", { restartTrial: true });
+    expect(res.status).toBe(409);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
 describe("DELETE /api/admin/businesses/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -140,14 +180,14 @@ describe("DELETE /api/admin/businesses/[id]", () => {
     const res = await makeDelete("cuid-1");
     expect(res.status).toBe(401);
     expect(mockFindById).not.toHaveBeenCalled();
-    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockDeleteQr).not.toHaveBeenCalled();
   });
 
   it("returns 403 for a signed-in non-admin", async () => {
     mockSession.mockResolvedValue(USER);
     const res = await makeDelete("cuid-1");
     expect(res.status).toBe(403);
-    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockDeleteQr).not.toHaveBeenCalled();
   });
 
   it("returns 404 when findById returns null", async () => {
@@ -155,16 +195,16 @@ describe("DELETE /api/admin/businesses/[id]", () => {
     mockFindById.mockResolvedValue(null);
     const res = await makeDelete("unknown-id");
     expect(res.status).toBe(404);
-    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockDeleteQr).not.toHaveBeenCalled();
   });
 
-  it("returns 204 and calls remove with the id", async () => {
+  it("returns 204 and deletes the QR, cancelling any subscription", async () => {
     mockSession.mockResolvedValue(ADMIN);
-    mockFindById.mockResolvedValue({ id: "cuid-1" } as any);
-    mockRemove.mockResolvedValue({ id: "cuid-1" } as any);
+    const business = { id: "cuid-1", stripeSubscriptionId: "sub_AAA", subscriptionStatus: "active" };
+    mockFindById.mockResolvedValue(business as never);
 
     const res = await makeDelete("cuid-1");
     expect(res.status).toBe(204);
-    expect(mockRemove).toHaveBeenCalledWith(expect.anything(), "cuid-1");
+    expect(mockDeleteQr).toHaveBeenCalledWith(expect.anything(), business);
   });
 });

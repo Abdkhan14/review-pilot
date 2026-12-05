@@ -19,20 +19,58 @@ export const DEFAULT_LIMITS: AppLimits = {
   "demo.dailyGenerations": 200,
 };
 
+export type LimitKey = keyof AppLimits;
+
+export const LIMIT_KEYS = Object.keys(DEFAULT_LIMITS) as [LimitKey, ...LimitKey[]];
+
+/** The limits an AppSetting row overrides; rows that aren't a number are ignored. */
+async function readOverrides(db: PrismaClient): Promise<Partial<AppLimits>> {
+  const rows = await db.appSetting.findMany({ where: { key: { in: LIMIT_KEYS } } });
+  return Object.fromEntries(
+    rows.map((r) => [r.key, Number(r.value)]).filter(([, value]) => Number.isFinite(value)),
+  );
+}
+
 /** Load all six runtime limit settings, falling back to defaults. */
 export async function getLimits(db: PrismaClient): Promise<AppLimits> {
-  const rows = await db.appSetting.findMany({
-    where: { key: { in: Object.keys(DEFAULT_LIMITS) } },
-  });
+  return { ...DEFAULT_LIMITS, ...(await readOverrides(db)) };
+}
 
-  const overrides = Object.fromEntries(rows.map((r) => [r.key, Number(r.value)]));
+export type SettingRow = {
+  key: LimitKey;
+  value: number;
+  defaultValue: number;
+  /** An AppSetting row overrides the code default. */
+  changed: boolean;
+};
 
-  return Object.fromEntries(
-    (Object.keys(DEFAULT_LIMITS) as (keyof AppLimits)[]).map((key) => [
-      key,
-      Number.isFinite(overrides[key]) ? overrides[key] : DEFAULT_LIMITS[key],
-    ]),
-  ) as AppLimits;
+/** Every limit with its current value next to its code default. */
+export async function listSettings(db: PrismaClient): Promise<SettingRow[]> {
+  const overrides = await readOverrides(db);
+  return LIMIT_KEYS.map((key) => ({
+    key,
+    value: overrides[key] ?? DEFAULT_LIMITS[key],
+    defaultValue: DEFAULT_LIMITS[key],
+    changed: key in overrides,
+  }));
+}
+
+/** Saves new values in one transaction; null deletes the row so the code default applies again. */
+export async function saveSettings(
+  db: PrismaClient,
+  changes: Partial<Record<LimitKey, number | null>>,
+): Promise<void> {
+  await db.$transaction(
+    Object.entries(changes).map(([key, value]) =>
+      value === null
+        ? db.appSetting.deleteMany({ where: { key } })
+        : db.appSetting.upsert({
+            where: { key },
+            create: { key, value: String(value) },
+            update: { value: String(value) },
+          }),
+    ),
+  );
 }
 
 /**

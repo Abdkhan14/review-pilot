@@ -1,4 +1,5 @@
 import type { Business } from "@prisma/client";
+import { countOf, shortDate } from "@/lib/format";
 import { isDailyCapped } from "@/lib/handoff";
 import type { AppLimits } from "@/lib/settings";
 
@@ -44,6 +45,14 @@ export const PLAN_PRICES = {
 /** Values of Business.sponsoredPlan, a plan an admin gives for free. */
 export const SPONSORED_PLAN = { basic: "BASIC", assisted: "ASSISTED" } as const;
 
+export type SponsoredPlan = (typeof SPONSORED_PLAN)[keyof typeof SPONSORED_PLAN];
+
+/** Display names for Business.sponsoredPlan values. */
+export const SPONSORED_PLAN_NAMES: Record<string, "Basic" | "Assisted"> = {
+  [SPONSORED_PLAN.basic]: "Basic",
+  [SPONSORED_PLAN.assisted]: "Assisted",
+};
+
 /** Stripe keeps a past-due subscription running while it retries the card. */
 export function isLiveSubscription(status: string | null): boolean {
   return status === "active" || status === "past_due";
@@ -87,6 +96,30 @@ export function planCardState(b: PlanFields, limits: TrialLimits): PlanCardState
   if (b.sponsoredPlan) return "sponsored";
   if (hasBasic(b)) return b.subscriptionStatus === "canceled" ? "fell_back" : "basic";
   return trialActive(b, limits) ? "trial" : "inactive";
+}
+
+/** Why the QR is on its plan, for the admin page, e.g. "subscription active". */
+export function planReason(b: PlanFields & Pick<Business, "currentPeriodEnd">, limits: TrialLimits): string {
+  switch (planCardState(b, limits)) {
+    case "assisted":
+      return "subscription active";
+    case "ending":
+      return b.currentPeriodEnd ? `subscription ends ${shortDate(b.currentPeriodEnd)}` : "subscription ending";
+    case "past_due":
+      return "card failed, Stripe retrying";
+    case "sponsored":
+      return "sponsored";
+    case "basic":
+      return "one-time payment";
+    case "fell_back":
+      return "Assisted ended, Basic paid";
+    case "trial": {
+      const left = trialRemaining(b, limits);
+      return `trial, ${countOf(left.generations, "generation")} and ${countOf(left.handoffs, "handoff")} left`;
+    }
+    case "inactive":
+      return b.trialStartedAt ? "trial used up" : "never had a plan";
+  }
 }
 
 /** What the scan page shows, given the plan and today's handoffs against the QR's cap. */

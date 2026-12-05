@@ -138,6 +138,19 @@ describe("update", () => {
 
     expect(updated.customInstructions).toBeNull();
   });
+
+  it("restarts the trial by zeroing its counts, leaving the start date", async () => {
+    const startedAt = new Date("2026-11-02T00:00:00Z");
+    const biz = await create(db, { name: "Trial Shop", placeId: "ChIJtrial", tier: "BASIC" });
+    await db.business.update({
+      where: { id: biz.id },
+      data: { trialStartedAt: startedAt, trialGenerations: 4, trialHandoffs: 2 },
+    });
+
+    const updated = await update(db, biz.id, { restartTrial: true });
+
+    expect(updated).toMatchObject({ trialGenerations: 0, trialHandoffs: 0, trialStartedAt: startedAt });
+  });
 });
 
 describe("remove", () => {
