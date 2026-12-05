@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { findBySlug } from "@/lib/business-repo";
 import { db } from "@/lib/db";
+import { isTestScan } from "@/lib/test-scan";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
 import { todayCount, isDailyCapped, nextUtcMidnightMs, DAILY_HANDOFF_LIMIT } from "@/lib/handoff";
 import { ScanDrafts } from "@/components/scan/ScanDrafts";
@@ -18,7 +20,7 @@ export default async function ScanPage({
 }) {
   const { slug } = await params;
   const { testing } = await searchParams;
-  const isTesting = testing === "true";
+  const isTesting = await isTestScan(testing, await headers());
   const business = await findBySlug(db, slug);
   if (!business || business.ownerId) notFound();
 

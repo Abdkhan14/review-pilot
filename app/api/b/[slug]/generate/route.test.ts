@@ -2,6 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/business-repo", () => ({ findBySlug: vi.fn() }));
+vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   db: {
     businessHandoff: { findUnique: vi.fn() },
@@ -38,6 +39,7 @@ import * as generateDraftsLib from "@/lib/generate-drafts";
 import * as promptBuilderLib from "@/lib/prompt-builder";
 import { db } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
+import { getSessionUser } from "@/lib/session";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 
@@ -45,6 +47,7 @@ const mockFindBySlug = vi.mocked(repo.findBySlug);
 const mockGenerateDrafts = vi.mocked(generateDraftsLib.generateDrafts);
 const mockBuildPrompt = vi.mocked(promptBuilderLib.buildPrompt);
 const mockHandoffFindUnique = vi.mocked(db.businessHandoff.findUnique);
+const mockSession = vi.mocked(getSessionUser);
 
 const SNAPSHOT = {
   placeId: "ChIJ123",
@@ -93,6 +96,7 @@ describe("POST /api/b/[slug]/generate", () => {
     resetRateLimitStore();
     // Default: no handoff row (not capped)
     mockHandoffFindUnique.mockResolvedValue(null);
+    mockSession.mockResolvedValue(null);
   });
 
   it("returns 404 for an unknown slug", async () => {
@@ -253,8 +257,9 @@ describe("POST /api/b/[slug]/generate", () => {
     expect(mockGenerateDrafts).not.toHaveBeenCalled();
   });
 
-  it("returns 200 when capped but ?testing=true is set — skips cap check entirely", async () => {
-    mockFindBySlug.mockResolvedValue(SAAS_BUSINESS as any);
+  it("returns 200 when capped for an admin's ?testing=true — skips cap check entirely", async () => {
+    mockFindBySlug.mockResolvedValue(SAAS_BUSINESS as never);
+    mockSession.mockResolvedValue({ id: "usr_admin", name: "A", email: "a@x.com", role: "admin" });
     mockGenerateDrafts.mockResolvedValue(THREE_DRAFTS);
     const today = new Date().toISOString().slice(0, 10);
     mockHandoffFindUnique.mockResolvedValue({ businessId: SAAS_BUSINESS.id, count: 6, day: today });
@@ -262,6 +267,17 @@ describe("POST /api/b/[slug]/generate", () => {
     expect(res.status).toBe(200);
     expect(mockHandoffFindUnique).not.toHaveBeenCalled();
     expect(mockGenerateDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the daily cap when ?testing=true comes from anyone who isn't an admin", async () => {
+    mockFindBySlug.mockResolvedValue(SAAS_BUSINESS as never);
+    const today = new Date().toISOString().slice(0, 10);
+    mockHandoffFindUnique.mockResolvedValue({ businessId: SAAS_BUSINESS.id, count: 6, day: today });
+
+    expect((await makePost("joes-pizza-ab12", { testing: true })).status).toBe(409);
+    mockSession.mockResolvedValue({ id: "usr_maria", name: "M", email: "m@x.com", role: "user" });
+    expect((await makePost("joes-pizza-ab12", { testing: true })).status).toBe(409);
+    expect(mockGenerateDrafts).not.toHaveBeenCalled();
   });
 
   it("splits item name from description — buildPrompt gets name only as assignedItem, description as itemContext", async () => {

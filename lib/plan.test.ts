@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  canTestScan,
   effectivePlan,
   planCardState,
   planReason,
@@ -125,19 +124,5 @@ describe("scanOutcome", () => {
 
   it("never caps Assisted when limits are off", () => {
     expect(scanOutcome("assisted", 50, null)).toBe("drafts");
-  });
-});
-
-describe("canTestScan", () => {
-  const owned = { ownerId: "usr_1" };
-
-  it("allows the owner and admins", () => {
-    expect(canTestScan({ id: "usr_1", role: "user" }, owned)).toBe(true);
-    expect(canTestScan({ id: "usr_9", role: "admin" }, owned)).toBe(true);
-  });
-
-  it("refuses strangers and signed-out visitors", () => {
-    expect(canTestScan({ id: "usr_2", role: "user" }, owned)).toBe(false);
-    expect(canTestScan(null, owned)).toBe(false);
   });
 });

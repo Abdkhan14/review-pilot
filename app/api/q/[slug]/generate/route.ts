@@ -6,11 +6,11 @@ import { findOwnedBySlug } from "@/lib/business-repo";
 import { GenerationError } from "@/lib/generate-drafts";
 import { nextUtcMidnightMs, todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
-import { canTestScan, effectivePlan, scanOutcome, trialRemaining } from "@/lib/plan";
+import { effectivePlan, scanOutcome, trialRemaining } from "@/lib/plan";
 import { checkRateLimit, ipFromHeaders, rateLimitKey } from "@/lib/rate-limit";
 import { writeReviewDrafts } from "@/lib/review-drafts";
-import { getSessionUser } from "@/lib/session";
 import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
+import { isTestScan } from "@/lib/test-scan";
 import { reserveTrialGeneration, releaseTrialGeneration } from "@/lib/usage";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
 
@@ -18,8 +18,7 @@ type OwnedQr = NonNullable<Awaited<ReturnType<typeof findOwnedBySlug>>>;
 
 /** Whether this scan may get drafts, and if so whether it uses up a trial generation. */
 async function admit(req: NextRequest, qr: OwnedQr, limits: AppLimits) {
-  const wantsTest = req.nextUrl.searchParams.get("testing") === "true";
-  if (wantsTest && canTestScan(await getSessionUser(req.headers), qr)) {
+  if (await isTestScan(req.nextUrl.searchParams.get("testing"), req.headers)) {
     return { countsTrial: false };
   }
 

@@ -6,6 +6,7 @@ import { ipFromHeaders, rateLimitKey, checkRateLimit } from "@/lib/rate-limit";
 import { todayCount, isDailyCapped, nextUtcMidnightMs } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import { writeReviewDrafts } from "@/lib/review-drafts";
+import { isTestScan } from "@/lib/test-scan";
 import { GenerationError } from "@/lib/generate-drafts";
 
 export async function POST(
@@ -23,7 +24,7 @@ export async function POST(
     return NextResponse.json({ error: "rate limited" }, { status: 429 });
   }
 
-  const isTesting = _req.nextUrl.searchParams.get("testing") === "true";
+  const isTesting = await isTestScan(_req.nextUrl.searchParams.get("testing"), _req.headers);
 
   if (!isTesting) {
     const handoffRow = await db.businessHandoff.findUnique({

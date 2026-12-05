@@ -92,12 +92,14 @@ export default async function QrDetailsPage({
           </div>
           <p className="mt-1.5 text-zinc-600">{snapshotFromBusiness(qr).address}</p>
         </div>
-        <Button asChild variant="outline" size="lg" className="self-start sm:self-auto">
-          <a href={`/q/${qr.slug}?testing=true`} target="_blank" rel="noreferrer">
-            <ExternalLink className="mr-2 size-4" aria-hidden />
-            Test scan
-          </a>
-        </Button>
+        {user.role === "admin" && (
+          <Button asChild variant="outline" size="lg" className="self-start sm:self-auto">
+            <a href={`/q/${qr.slug}?testing=true`} target="_blank" rel="noreferrer">
+              <ExternalLink className="mr-2 size-4" aria-hidden />
+              Test scan
+            </a>
+          </Button>
+        )}
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-[20rem_1fr]">
