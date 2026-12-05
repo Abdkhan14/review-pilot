@@ -118,16 +118,16 @@ describe("POST /api/q/[slug]/generate", () => {
     expect(await res.json()).toMatchObject({ error: "daily_cap", retryAt: expect.any(Number) });
   });
 
-  it("lets the owner run a test scan on an inactive QR without counting", async () => {
+  it("lets an admin run a test scan on an inactive QR without counting", async () => {
     mockFind.mockResolvedValue({ ...TRIAL_QR, trialHandoffs: 2 } as never);
-    mockSession.mockResolvedValue({ id: "usr_maria", name: "M", email: "m@x.com", role: "user" });
+    mockSession.mockResolvedValue({ id: "usr_admin", name: "A", email: "a@x.com", role: "admin" });
     expect((await post("?testing=true")).status).toBe(200);
     expect(mockReserve).not.toHaveBeenCalled();
   });
 
-  it("ignores testing=true from anyone else", async () => {
+  it("ignores testing=true from the QR's owner, counting it as a normal scan", async () => {
     mockFind.mockResolvedValue(TRIAL_QR as never);
-    mockSession.mockResolvedValue({ id: "usr_other", name: "S", email: "s@x.com", role: "user" });
+    mockSession.mockResolvedValue({ id: "usr_maria", name: "M", email: "m@x.com", role: "user" });
     await post("?testing=true");
     expect(mockReserve).toHaveBeenCalled();
   });

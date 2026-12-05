@@ -3,9 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { findOwnedBySlug } from "@/lib/business-repo";
 import { nextUtcMidnightMs, todayCount } from "@/lib/handoff";
-import { canTestScan, effectivePlan, scanOutcome, trialRemaining } from "@/lib/plan";
-import { getSessionUser } from "@/lib/session";
+import { effectivePlan, scanOutcome, trialRemaining } from "@/lib/plan";
 import { getLimits, handoffCap } from "@/lib/settings";
+import { isTestScan } from "@/lib/test-scan";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
 import { DailyCap } from "@/components/scan/DailyCap";
 import { InactiveQr } from "./InactiveQr";
@@ -25,8 +25,7 @@ export default async function QrScanPage({
   const qr = await findOwnedBySlug(db, slug);
   if (!qr) notFound();
 
-  // Only test scans read the session, so ordinary scans never touch it.
-  const isTest = testing === "true" && canTestScan(await getSessionUser(await headers()), qr);
+  const isTest = await isTestScan(testing, await headers());
   const limits = await getLimits(db);
   const plan = effectivePlan(qr, limits);
   const now = new Date();
@@ -50,7 +49,7 @@ export default async function QrScanPage({
     <main>
       {isTest && (
         <p className="-mx-4 -mt-10 mb-8 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Test scan. Nothing is counted and limits are skipped. Only you see this.
+          Admin test scan. Nothing is counted and limits are skipped.
         </p>
       )}
       <h1 className="pb-6 text-lg font-semibold">Pick a review to share</h1>

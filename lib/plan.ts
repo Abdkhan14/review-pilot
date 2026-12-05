@@ -135,12 +135,3 @@ export function scanOutcome(plan: Plan, handoffsToday: number, cap: number | nul
       return cap !== null && isDailyCapped(handoffsToday, cap) ? "daily_cap" : "drafts";
   }
 }
-
-/** Test scans skip all counting, so only the QR's owner or an admin may run one. */
-export function canTestScan(
-  user: { id: string; role: string | null } | null,
-  b: Pick<Business, "ownerId">,
-): boolean {
-  if (!user) return false;
-  return user.role === "admin" || user.id === b.ownerId;
-}
