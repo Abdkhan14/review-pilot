@@ -1,6 +1,7 @@
 generator client {
   provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  // "tracing" lets Sentry record a span for every query (Prisma 5 needs it explicitly).
+  previewFeatures = ["driverAdapters", "tracing"]
 }
 
 datasource db {
