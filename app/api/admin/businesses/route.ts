@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { parseCreateBusinessInput } from "@/lib/create-business-input";
 import { requireAdmin } from "@/lib/require-admin";
 import { fetchPlaceDetails } from "@/lib/places-details";
+import { reportError } from "@/lib/telemetry/errors";
 
 export async function GET(req: NextRequest) {
   const denied = await requireAdmin(req);
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
   try {
     snapshot = await fetchPlaceDetails(parsed.input.placeId);
   } catch (err) {
+    reportError(err, "places", "place details");
     const message = err instanceof Error ? err.message : "Places API unavailable";
     return NextResponse.json({ error: message }, { status: 502 });
   }

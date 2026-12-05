@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { deleteAccount } from "@/lib/delete-account";
 import { requireUser } from "@/lib/require-user";
+import { reportError } from "@/lib/telemetry/errors";
 
 export async function DELETE(req: NextRequest) {
   const user = await requireUser(req);
@@ -14,7 +15,7 @@ export async function DELETE(req: NextRequest) {
   try {
     await deleteAccount(db, user.id);
   } catch (err) {
-    console.error("[stripe] account delete failed", err);
+    reportError(err, "stripe", "account delete");
     return NextResponse.json({ error: "stripe_failed" }, { status: 502 });
   }
   return new NextResponse(null, { status: 204 });

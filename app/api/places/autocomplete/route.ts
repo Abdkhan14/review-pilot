@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isNewLandingEnabled } from "@/lib/flags";
 import { ipFromHeaders, rateLimitKey, checkRateLimit } from "@/lib/rate-limit";
 import { searchPlaces } from "@/lib/places-autocomplete";
+import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({
   input: z.string().min(2).max(100),
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest) {
   try {
     const places = await searchPlaces(input, sessionToken);
     return NextResponse.json({ places });
-  } catch {
+  } catch (err) {
+    reportError(err, "places", "autocomplete");
     return NextResponse.json({ error: "upstream_failed" }, { status: 502 });
   }
 }

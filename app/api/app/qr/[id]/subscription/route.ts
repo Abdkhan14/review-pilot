@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { isLiveSubscription } from "@/lib/plan";
 import { requireOwnedQr } from "@/lib/require-user";
 import { resumeSubscription, scheduleCancel, syncSubscription } from "@/lib/stripe";
+import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({ cancelAtPeriodEnd: z.boolean() });
 
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // Sync now so the page is right straight away rather than after the webhook.
     await syncSubscription(db, subscriptionId);
   } catch (err) {
-    console.error("[stripe] subscription change failed", err);
+    reportError(err, "stripe", "subscription change");
     return NextResponse.json({ error: "stripe_failed" }, { status: 502 });
   }
   return NextResponse.json({ cancelAtPeriodEnd: parsed.data.cancelAtPeriodEnd });

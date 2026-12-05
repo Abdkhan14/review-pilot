@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { hasPaidFor } from "@/lib/plan";
 import { requireOwnedQr } from "@/lib/require-user";
 import { checkoutForQr } from "@/lib/stripe";
+import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({ plan: z.enum(["basic", "assisted"]) });
 
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   try {
     return NextResponse.json({ checkoutUrl: await checkoutForQr(db, qr, plan) });
   } catch (err) {
-    console.error("[stripe] checkout failed", err);
+    reportError(err, "stripe", "checkout");
     return NextResponse.json({ error: "checkout_failed" }, { status: 502 });
   }
 }
