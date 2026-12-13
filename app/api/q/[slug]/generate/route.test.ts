@@ -12,6 +12,7 @@ vi.mock("@/lib/settings", async (importActual) => ({
 }));
 
 import { NextRequest } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { getSessionUser } from "@/lib/session";
 import { findOwnedBySlug } from "@/lib/business-repo";
 import { writeReviewDrafts } from "@/lib/review-drafts";
@@ -80,6 +81,15 @@ describe("POST /api/q/[slug]/generate", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ reviews: REVIEWS, writeReviewUrl: "https://g/review", triesLeft: 2 });
     expect(mockReserve).toHaveBeenCalledWith({}, "biz_1", 5);
+  });
+
+  it("counts the generation with the QR and its plan attached", async () => {
+    mockFind.mockResolvedValue(TRIAL_QR as never);
+    await post();
+    expect(Sentry.setAttributes).toHaveBeenCalledWith(
+      expect.objectContaining({ "business.slug": "joes-pizza-ab12", "business.plan": "trial" }),
+    );
+    expect(Sentry.metrics.count).toHaveBeenCalledWith("review.generation", 1, { attributes: { outcome: "success" } });
   });
 
   it("gives the trial generation back when writing drafts fails", async () => {

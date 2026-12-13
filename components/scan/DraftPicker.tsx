@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
+import * as Sentry from "@sentry/nextjs";
 import { DraftCard } from "./DraftCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,14 @@ export function DraftPicker({
   const showOr = !copiedId && drafts.length > 0;
   const linkLabel = copiedId ? "Go to Google Reviews" : "Skip to Google Reviews";
 
+  function handleCopy(draftId: string) {
+    setCopiedId(draftId);
+    Sentry.metrics.count("review.draft_copied", 1);
+  }
+
   function handleGoogleClick() {
+    // Counted in the browser so demo and "skip" clicks, which never reach the server, show up too.
+    Sentry.metrics.count("review.google_click", 1, { attributes: { copied: copiedId !== null } });
     if (copiedId && !testing && handoffUrl) {
       navigator.sendBeacon(handoffUrl);
     }
@@ -83,7 +91,7 @@ export function DraftPicker({
             <DraftCard
               text={draft.text}
               copied={copiedId === draft.id}
-              onCopy={() => setCopiedId(draft.id)}
+              onCopy={() => handleCopy(draft.id)}
             />
           </motion.div>
         ))}
