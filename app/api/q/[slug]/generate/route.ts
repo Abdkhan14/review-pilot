@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import type { Business } from "@prisma/client";
+import { parseCatalog } from "@/lib/catalog-items";
 import { db } from "@/lib/db";
 import { findOwnedBySlug } from "@/lib/business-repo";
 import { GenerationError } from "@/lib/generate-drafts";
@@ -39,7 +40,7 @@ function admit(qr: OwnedQr, limits: AppLimits, plan: Plan, isTest: boolean) {
 }
 
 async function writeDrafts(qr: Business) {
-  const reviews = await writeReviewDrafts(snapshotFromBusiness(qr), qr.customInstructions ?? undefined);
+  const reviews = await writeReviewDrafts(snapshotFromBusiness(qr), parseCatalog(qr.customInstructions ?? ""));
   return { reviews, writeReviewUrl: qr.writeReviewUrl ?? buildWriteReviewUrl(qr.placeId) };
 }
 

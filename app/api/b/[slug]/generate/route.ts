@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { findBySlug } from "@/lib/business-repo";
+import { parseCatalog } from "@/lib/catalog-items";
 import { db } from "@/lib/db";
 import { ipFromHeaders, rateLimitKey, checkRateLimit } from "@/lib/rate-limit";
 import { todayCount, isDailyCapped, nextUtcMidnightMs } from "@/lib/handoff";
@@ -45,7 +46,7 @@ export const POST = trackGeneration(async (
   const snapshot = snapshotFromBusiness(business);
 
   try {
-    const reviews = await writeReviewDrafts(snapshot, business.customInstructions ?? undefined);
+    const reviews = await writeReviewDrafts(snapshot, parseCatalog(business.customInstructions ?? ""));
     return NextResponse.json({ reviews, writeReviewUrl: business.writeReviewUrl });
   } catch (err) {
     if (err instanceof GenerationError) {
