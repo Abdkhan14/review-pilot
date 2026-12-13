@@ -1,7 +1,14 @@
 import "server-only";
+import * as Sentry from "@sentry/nextjs";
 import OpenAI, { NotFoundError } from "openai";
 import type { PromptMessage } from "./prompt-builder";
 import { buildHumanizePrompt, type HumanizeContext } from "./humanize-prompt";
+import { recordEditOutcome, type EditOutcome } from "./telemetry/events";
+import { reportError } from "./telemetry/errors";
+import { recordLlmCall, recordModelFallback, type ReviewStep } from "./telemetry/llm-usage";
+
+/** Name of the agent span that groups one generation's model calls in Sentry. */
+const AGENT_NAME = "review-drafts";
 
 export type DraftReview = { id: string; angle: string; text: string };
 
@@ -54,22 +61,18 @@ async function completeWithFallback(
   client: OpenAI,
   params: Omit<OpenAI.Chat.ChatCompletionCreateParamsNonStreaming, "model">,
   models: string[],
+  step: ReviewStep,
 ): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const remaining = models.filter((m) => !deadModels.has(m));
 
   for (let i = 0; i < remaining.length; i++) {
     const model = remaining[i];
     try {
-      return await client.chat.completions.create({ ...params, model });
+      return await requestCompletion(client, { ...params, model }, step);
     } catch (err) {
       if (err instanceof NotFoundError) {
         deadModels.add(model);
-        const next = remaining[i + 1];
-        if (next) {
-          console.error(`[openai] model ${model} unavailable, falling back to ${next}`);
-        } else {
-          console.error(`[openai] model ${model} unavailable, no more fallbacks`);
-        }
+        recordModelFallback(model, remaining[i + 1]);
         // continue to next model in loop
       } else {
         throw err;
@@ -78,6 +81,27 @@ async function completeWithFallback(
   }
 
   throw new GenerationError("all models in fallback chain are unavailable");
+}
+
+/** One chat completion, with its duration, tokens and cost recorded under its step. */
+async function requestCompletion(
+  client: OpenAI,
+  params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
+  step: ReviewStep,
+): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+  return Sentry.withScope(async (scope) => {
+    // Lets the OpenAI span Sentry records for this call be split by step too.
+    scope.setAttribute("review.step", step);
+    const startedAt = performance.now();
+    const completion = await client.chat.completions.create(params);
+    recordLlmCall({
+      model: completion.model ?? params.model,
+      step,
+      usage: completion.usage,
+      durationMs: performance.now() - startedAt,
+    });
+    return completion;
+  });
 }
 
 function parseDraft(content: string | null | undefined, idx: number): DraftReview {
@@ -114,6 +138,7 @@ async function generateOneDraft(messages: PromptMessage[], idx: number): Promise
       reasoning_effort: "none",
     },
     getModelChain(),
+    "draft",
   );
   const content = completion.choices[0]?.message?.content;
   return parseDraft(content, idx);
@@ -143,10 +168,19 @@ function countSentences(text: string): number {
  * - The edit exceeds 3 sentences
  * - The original contained the assigned item but the edit dropped it
  */
+function isEditDebugOn(): boolean {
+  return process.env.DRAFT_EDIT_DEBUG === "1";
+}
+
+/** Counts why the humanize edit was dropped and returns the original draft. */
+function keepOriginal(draft: DraftReview, outcome: EditOutcome, detail: string): DraftReview {
+  recordEditOutcome(outcome);
+  if (isEditDebugOn()) console.info(`[humanize] id=${draft.id} fallback=${outcome} ${detail}`);
+  return draft;
+}
+
 async function humanizeDraft(draft: DraftReview, ctx: HumanizeContext): Promise<DraftReview> {
   if (process.env.DRAFT_EDIT_PASS === "off") return draft;
-
-  const debug = process.env.DRAFT_EDIT_DEBUG === "1";
 
   const client = getClient();
   const messages = buildHumanizePrompt(draft.text, ctx);
@@ -162,11 +196,12 @@ async function humanizeDraft(draft: DraftReview, ctx: HumanizeContext): Promise<
         reasoning_effort: "none",
       },
       getModelChain(),
+      "humanize",
     );
     content = completion.choices[0]?.message?.content;
   } catch (err) {
-    if (debug) console.info(`[humanize] id=${draft.id} fallback=api-error error=${String(err)}`);
-    return draft;
+    reportError(err, "openai", "humanize");
+    return keepOriginal(draft, "api-error", `error=${String(err)}`);
   }
 
   let editedText: string;
@@ -174,20 +209,17 @@ async function humanizeDraft(draft: DraftReview, ctx: HumanizeContext): Promise<
   try {
     const parsed = JSON.parse(content ?? "");
     if (typeof parsed?.text !== "string" || !parsed.text.trim()) {
-      if (debug) console.info(`[humanize] id=${draft.id} fallback=empty-text raw=${String(content)}`);
-      return draft;
+      return keepOriginal(draft, "empty-text", `raw=${String(content)}`);
     }
     editedText = parsed.text.trim();
     if (Array.isArray(parsed.issues)) issues = parsed.issues;
   } catch {
-    if (debug) console.info(`[humanize] id=${draft.id} fallback=non-json raw=${String(content)}`);
-    return draft;
+    return keepOriginal(draft, "non-json", `raw=${String(content)}`);
   }
 
   // Guard: editor must not expand the review beyond 3 sentences.
   if (countSentences(editedText) > 3) {
-    if (debug) console.info(`[humanize] id=${draft.id} fallback=sent-over-limit edit="${editedText}"`);
-    return draft;
+    return keepOriginal(draft, "sent-over-limit", `edit="${editedText}"`);
   }
 
   // Guard: if the original mentioned the assigned item, the edit must too.
@@ -197,12 +229,12 @@ async function humanizeDraft(draft: DraftReview, ctx: HumanizeContext): Promise<
       draft.text.toLowerCase().includes(itemLower) &&
       !editedText.toLowerCase().includes(itemLower)
     ) {
-      if (debug) console.info(`[humanize] id=${draft.id} fallback=dropped-item item="${ctx.assignedItem}" edit="${editedText}"`);
-      return draft;
+      return keepOriginal(draft, "dropped-item", `item="${ctx.assignedItem}" edit="${editedText}"`);
     }
   }
 
-  if (debug) {
+  recordEditOutcome("edited");
+  if (isEditDebugOn()) {
     console.info(
       `[humanize] id=${draft.id} issues=${JSON.stringify(issues)} original="${draft.text}" edit="${editedText}"`,
     );
@@ -217,9 +249,18 @@ async function humanizeDraft(draft: DraftReview, ctx: HumanizeContext): Promise<
  * Expects exactly DRAFT_COUNT (3) slots — one per draft id.
  */
 export async function generateDrafts(slots: DraftSlot[]): Promise<DraftReview[]> {
-  return Promise.all(
-    slots.map((slot, i) =>
-      generateOneDraft(slot.messages, i).then((draft) => humanizeDraft(draft, slot.edit)),
-    ),
+  // One agent span groups all model calls of a generation, so Sentry shows its total latency and cost.
+  return Sentry.startSpan(
+    {
+      op: "gen_ai.invoke_agent",
+      name: `invoke_agent ${AGENT_NAME}`,
+      attributes: { "gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": AGENT_NAME },
+    },
+    () =>
+      Promise.all(
+        slots.map((slot, i) =>
+          generateOneDraft(slot.messages, i).then((draft) => humanizeDraft(draft, slot.edit)),
+        ),
+      ),
   );
 }

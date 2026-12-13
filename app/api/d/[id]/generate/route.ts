@@ -11,11 +11,14 @@ import { snapshotFromBusiness } from "@/lib/place-snapshot";
 import { writeReviewDrafts } from "@/lib/review-drafts";
 import { GenerationError } from "@/lib/generate-drafts";
 import { buildWriteReviewUrl } from "@/lib/write-review-url";
+import { reportError } from "@/lib/telemetry/errors";
+import { bindDemo, bindScan } from "@/lib/telemetry/context";
+import { trackGeneration } from "@/lib/telemetry/events";
 
-export async function POST(
+export const POST = trackGeneration(async (
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
 
   if (!(await isNewLandingEnabled(req.headers))) {
@@ -26,6 +29,8 @@ export async function POST(
   if (!session) {
     return new NextResponse(null, { status: 404 });
   }
+  bindDemo(session);
+  bindScan("demo", false, req.headers);
 
   const now = new Date();
 
@@ -80,8 +85,9 @@ export async function POST(
   } catch (err) {
     await releaseGeneration(db, session.id, session.placeId);
     if (err instanceof GenerationError) {
+      reportError(err, "openai", "generation");
       return NextResponse.json({ error: "generation_failed" }, { status: 500 });
     }
     throw err;
   }
-}
+});
