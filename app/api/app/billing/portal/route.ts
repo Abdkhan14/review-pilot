@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
 import { safeCallbackUrl } from "@/lib/safe-path";
 import { createPortalUrl, stripeCustomerIdOf } from "@/lib/stripe";
+import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({ returnPath: z.string().optional() });
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     const url = await createPortalUrl(stripeCustomerId, safeCallbackUrl(parsed.data.returnPath));
     return NextResponse.json({ url });
   } catch (err) {
-    console.error("[stripe] portal failed", err);
+    reportError(err, "stripe", "portal");
     return NextResponse.json({ error: "stripe_failed" }, { status: 502 });
   }
 }

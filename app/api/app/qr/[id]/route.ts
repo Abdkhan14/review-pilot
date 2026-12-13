@@ -8,6 +8,7 @@ import { fetchPlaceDetails } from "@/lib/places-details";
 import { effectivePlan, hasPaidFor } from "@/lib/plan";
 import { requireOwnedQr } from "@/lib/require-user";
 import { getLimits } from "@/lib/settings";
+import { reportError } from "@/lib/telemetry/errors";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -54,7 +55,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       input.details = JSON.stringify(snapshot);
       input.writeReviewUrl = snapshot.writeReviewUrl;
       input.detailsFetchedAt = new Date();
-    } catch {
+    } catch (err) {
+      reportError(err, "places", "place refresh");
       return NextResponse.json({ error: "place_failed" }, { status: 502 });
     }
   }
@@ -73,7 +75,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
     await deleteQr(db, qr);
   } catch (err) {
-    console.error("[stripe] QR delete failed", err);
+    reportError(err, "stripe", "QR delete");
     return NextResponse.json({ error: "stripe_failed" }, { status: 502 });
   }
   return new NextResponse(null, { status: 204 });

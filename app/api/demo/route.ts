@@ -18,6 +18,7 @@ import {
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { buildDemoUrl } from "@/lib/scan-url";
+import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({
   placeId: z.string().min(1),
@@ -66,7 +67,8 @@ export async function POST(req: NextRequest) {
     place = await findOrCreatePlace(db, placeId, (id) =>
       fetchPlaceDetails(id, sessionToken),
     );
-  } catch {
+  } catch (err) {
+    reportError(err, "places", "place details");
     return NextResponse.json({ error: "place_failed" }, { status: 502 });
   }
 
