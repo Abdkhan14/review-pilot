@@ -8,7 +8,7 @@ import { api } from "./api";
 import { useCreateQr } from "./useCreateQr";
 
 const mockPost = vi.mocked(api.post);
-const input = { placeId: "ChIJ_joes", notes: "", plan: "trial" as const, sessionToken: "tok" };
+const input = { placeId: "ChIJ_joes", notes: "", catalogItems: [], plan: "trial" as const, sessionToken: "tok" };
 
 describe("useCreateQr", () => {
   beforeEach(() => vi.clearAllMocks());

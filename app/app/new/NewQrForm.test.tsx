@@ -47,12 +47,15 @@ describe("NewQrForm", () => {
 
     fireEvent.mouseDown(screen.getByRole("option", { name: /joe's pizza/i }));
     fireEvent.change(screen.getByLabelText("Shop notes"), { target: { value: "Try the knots" } });
+    fireEvent.click(screen.getByRole("button", { name: /add item/i }));
+    fireEvent.change(screen.getByLabelText("Name of item 1"), { target: { value: "Garlic Knots" } });
     submit();
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/app/qr/biz_1"));
     expect(mockCreateQr).toHaveBeenCalledWith({
       placeId: "ChIJ_joes",
       notes: "Try the knots",
+      catalogItems: [{ name: "Garlic Knots", type: "", description: "" }],
       plan: "trial",
       sessionToken: "tok",
     });

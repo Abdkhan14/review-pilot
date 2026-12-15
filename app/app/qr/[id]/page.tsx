@@ -6,6 +6,7 @@ import { PlanBadge } from "@/components/app/PlanBadge";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { findOwned } from "@/lib/business-repo";
+import { shopCatalog } from "@/lib/catalog-items";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
@@ -70,6 +71,7 @@ export default async function QrDetailsPage({
 
   const [limits, stripeCustomerId] = await Promise.all([getLimits(db), stripeCustomerIdOf(db, user.id)]);
   const plan = effectivePlan(qr, limits);
+  const catalog = shopCatalog(qr);
   const scanUrl = buildQrUrl(process.env.APP_URL ?? "", qr.slug);
   const svg = plan === "inactive" ? null : await encodeQrSvg(scanUrl);
 
@@ -131,7 +133,8 @@ export default async function QrDetailsPage({
           </Suspense>
           <ShopNotesCard
             id={qr.id}
-            initialNotes={qr.customInstructions ?? ""}
+            initialNotes={catalog.prose}
+            initialItems={catalog.items}
             detailsFetchedAt={qr.detailsFetchedAt?.toISOString() ?? null}
           />
           <DeleteQr
