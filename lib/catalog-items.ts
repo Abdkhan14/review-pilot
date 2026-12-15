@@ -81,6 +81,11 @@ export function parseCatalog(notes: string): Catalog {
   return { prose: proseLines.join("\n").trim(), items };
 }
 
+/** Rows left without a name are unfinished, so they are never saved. */
+export function namedItems(items: CatalogItem[]): CatalogItem[] {
+  return items.filter((item) => item.name.trim() !== "");
+}
+
 /**
  * A shop's notes and items. Rows saved before items had their own column
  * still hold them as bullets inside customInstructions.

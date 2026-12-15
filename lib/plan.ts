@@ -136,6 +136,11 @@ export function scanOutcome(plan: Plan, handoffsToday: number, cap: number | nul
   }
 }
 
+/** Shop notes and menu items only feed drafts, so only these plans have a use for them. */
+export function writesDrafts(plan: Plan): boolean {
+  return plan === "assisted" || plan === "trial";
+}
+
 /** Test scans skip all counting, so only the QR's owner or an admin may run one. */
 export function canTestScan(
   user: { id: string; role: string | null } | null,

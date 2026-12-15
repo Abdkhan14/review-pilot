@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PulseDot } from "@/components/ui/pulse-dot";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -10,12 +11,7 @@ type Props = {
 
 function StatusDot({ live }: { live: boolean }) {
   if (!live) return <span className="size-2.5 shrink-0 rounded-full bg-zinc-300" />;
-  return (
-    <span className="relative flex size-2.5 shrink-0">
-      <span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
-      <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-    </span>
-  );
+  return <PulseDot />;
 }
 
 export function QrStage({ title, live, status, children }: Props) {

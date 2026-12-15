@@ -6,6 +6,7 @@ import { PlanBadge } from "@/components/app/PlanBadge";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { findOwned } from "@/lib/business-repo";
+import { shopCatalog } from "@/lib/catalog-items";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { todayCount } from "@/lib/handoff";
 import { snapshotFromBusiness } from "@/lib/place-snapshot";
@@ -17,6 +18,7 @@ import {
   isPaidPlan,
   planCardState,
   trialRemaining,
+  writesDrafts,
   type PlanFields,
 } from "@/lib/plan";
 import { shortDate } from "@/lib/format";
@@ -27,8 +29,10 @@ import { getLimits, handoffCap, type AppLimits } from "@/lib/settings";
 import { BillingHistory, BillingHistoryLoading } from "./BillingHistory";
 import { CheckoutStatus, type CheckoutReturn } from "./CheckoutStatus";
 import { DeleteQr } from "./DeleteQr";
+import { GoogleInfoRefresh } from "./GoogleInfoRefresh";
 import { HandoffsToday } from "./HandoffsToday";
 import { InactivePanel } from "./InactivePanel";
+import { Panel } from "./Panel";
 import { PlanCard } from "./PlanCard";
 import { QrBlock } from "./QrBlock";
 import { ShopNotesCard } from "./ShopNotesCard";
@@ -70,6 +74,8 @@ export default async function QrDetailsPage({
 
   const [limits, stripeCustomerId] = await Promise.all([getLimits(db), stripeCustomerIdOf(db, user.id)]);
   const plan = effectivePlan(qr, limits);
+  const catalog = shopCatalog(qr);
+  const detailsFetchedAt = qr.detailsFetchedAt?.toISOString() ?? null;
   const scanUrl = buildQrUrl(process.env.APP_URL ?? "", qr.slug);
   const svg = plan === "inactive" ? null : await encodeQrSvg(scanUrl);
 
@@ -129,11 +135,18 @@ export default async function QrDetailsPage({
           <Suspense fallback={<BillingHistoryLoading />}>
             <BillingHistory customerId={stripeCustomerId} businessId={qr.id} />
           </Suspense>
-          <ShopNotesCard
-            id={qr.id}
-            initialNotes={qr.customInstructions ?? ""}
-            detailsFetchedAt={qr.detailsFetchedAt?.toISOString() ?? null}
-          />
+          {writesDrafts(plan) ? (
+            <ShopNotesCard
+              id={qr.id}
+              initialNotes={catalog.prose}
+              initialItems={catalog.items}
+              detailsFetchedAt={detailsFetchedAt}
+            />
+          ) : (
+            <Panel title="Google info">
+              <GoogleInfoRefresh id={qr.id} detailsFetchedAt={detailsFetchedAt} />
+            </Panel>
+          )}
           <DeleteQr
             id={qr.id}
             name={qr.name}
