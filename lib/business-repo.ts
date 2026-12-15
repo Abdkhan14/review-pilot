@@ -7,6 +7,7 @@ export type CreateBusinessInput = {
   placeId: string;
   tier: "BASIC" | "SAAS";
   customInstructions?: string;
+  catalogItems?: string; // JSON string of CatalogItem[]
   writeReviewUrl?: string;
   details?: string; // JSON string of normalized PlaceSnapshot
   detailsFetchedAt?: Date;
@@ -15,6 +16,7 @@ export type CreateBusinessInput = {
 export type UpdateBusinessInput = {
   tier?: "BASIC" | "SAAS";
   customInstructions?: string | null;
+  catalogItems?: string; // JSON string of CatalogItem[]
   sponsoredPlan?: SponsoredPlan | null;
   /** Null falls back to the global setting. */
   dailyHandoffLimit?: number | null;
@@ -65,6 +67,7 @@ export type CreateQrInput = {
   name: string;
   placeId: string;
   customInstructions?: string;
+  catalogItems?: string; // JSON string of CatalogItem[]
   writeReviewUrl: string;
   details: string; // JSON string of normalized PlaceSnapshot
   detailsFetchedAt: Date;
@@ -120,6 +123,7 @@ export async function findOwnedBySlug(db: PrismaClient, slug: string) {
 
 export type UpdateQrInput = {
   customInstructions?: string | null;
+  catalogItems?: string; // JSON string of CatalogItem[]
   writeReviewUrl?: string;
   details?: string; // JSON string of normalized PlaceSnapshot
   detailsFetchedAt?: Date;

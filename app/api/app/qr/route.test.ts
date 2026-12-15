@@ -81,7 +81,12 @@ describe("POST /api/app/qr", () => {
 
   it("creates a trial QR named after the Google place", async () => {
     mockCreate.mockResolvedValue({ id: "biz_1", slug: "joes-pizza-ab12" } as never);
-    const res = await post({ placeId: "ChIJ_joes", plan: "trial", notes: "  Try the knots  " });
+    const res = await post({
+      placeId: "ChIJ_joes",
+      plan: "trial",
+      notes: "  Try the knots  ",
+      catalogItems: [{ name: "Garlic Knots", type: "Sides" }],
+    });
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ id: "biz_1", slug: "joes-pizza-ab12" });
     expect(mockCreate).toHaveBeenCalledWith(
@@ -91,6 +96,7 @@ describe("POST /api/app/qr", () => {
         name: "Joe's Pizza",
         placeId: "ChIJ_joes",
         customInstructions: "Try the knots",
+        catalogItems: JSON.stringify([{ name: "Garlic Knots", type: "Sides", description: "" }]),
         writeReviewUrl: SNAPSHOT.writeReviewUrl,
       }),
     );

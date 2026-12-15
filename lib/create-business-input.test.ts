@@ -68,6 +68,18 @@ describe("parseCreateBusinessInput", () => {
     }
   });
 
+  it("encodes catalogItems for storage and rejects a bad list", () => {
+    const base = { name: "Joe's Pizza", placeId: "ChIJ123", tier: "SAAS" };
+    const r = parseCreateBusinessInput({ ...base, catalogItems: [{ name: "Garlic Knots", type: "Sides" }] });
+    expect(r.ok && r.input.catalogItems).toBe(
+      JSON.stringify([{ name: "Garlic Knots", type: "Sides", description: "" }]),
+    );
+    expect(parseCreateBusinessInput({ ...base, catalogItems: [{ name: "" }] })).toEqual({
+      ok: false,
+      error: "every item needs a name",
+    });
+  });
+
   it("omits customInstructions when it is whitespace only", () => {
     const r = parseCreateBusinessInput({
       name: "Joe's Pizza",
