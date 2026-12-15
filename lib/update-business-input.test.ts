@@ -33,6 +33,14 @@ describe("parseUpdateBusinessInput", () => {
     expect(result).toEqual({ ok: true, input: { tier: "BASIC", customInstructions: null } });
   });
 
+  it("encodes catalogItems for storage", () => {
+    const result = parseUpdateBusinessInput({ catalogItems: [{ name: "Garlic Knots", type: "Sides" }] });
+    expect(result).toEqual({
+      ok: true,
+      input: { catalogItems: JSON.stringify([{ name: "Garlic Knots", type: "Sides", description: "" }]) },
+    });
+  });
+
   it("accepts shop notes without a tier", () => {
     const result = parseUpdateBusinessInput({ customInstructions: "notes" });
     expect(result).toEqual({ ok: true, input: { customInstructions: "notes" } });

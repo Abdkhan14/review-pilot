@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createPaidQr, createTrialQr, listOwned, type CreateQrInput } from "@/lib/business-repo";
+import { catalogItemsInput } from "@/lib/catalog-items-input";
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { effectivePlan, type PaidPlan } from "@/lib/plan";
 import { requireUser } from "@/lib/require-user";
@@ -13,6 +14,7 @@ import { reportError } from "@/lib/telemetry/errors";
 const createSchema = z.object({
   placeId: z.string().min(1),
   notes: z.string().trim().max(4000).optional(),
+  catalogItems: catalogItemsInput.optional(),
   plan: z.enum(["trial", "basic", "assisted"]),
   sessionToken: z.string().uuid().optional(),
 });
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
-  const { placeId, notes, plan, sessionToken } = parsed.data;
+  const { placeId, notes, catalogItems, plan, sessionToken } = parsed.data;
 
   let snapshot;
   try {
@@ -71,6 +73,7 @@ export async function POST(req: NextRequest) {
     name: snapshot.name,
     placeId,
     customInstructions: notes || undefined,
+    catalogItems,
     writeReviewUrl: snapshot.writeReviewUrl,
     details: JSON.stringify(snapshot),
     detailsFetchedAt: new Date(),

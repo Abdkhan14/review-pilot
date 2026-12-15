@@ -16,6 +16,9 @@
 /** Number of review drafts generated per request. All sizing in this module uses this constant. */
 export const DRAFT_COUNT = 3;
 
+/** The most a shop may save: how many items, and how long each field may be. */
+export const CATALOG_LIMITS = { items: 50, name: 80, type: 40, description: 200 } as const;
+
 /** One thing the shop sells. Drafts are spread across types; the description is context for the model only. */
 export type CatalogItem = { name: string; type: string; description: string };
 

@@ -84,7 +84,7 @@ describe("/api/app/qr/[id]", () => {
   });
 
   it("PATCH saves trimmed shop notes and clears them when blank", async () => {
-    mockUpdate.mockResolvedValue({ customInstructions: "Try the knots" } as never);
+    mockUpdate.mockResolvedValue({ customInstructions: "Try the knots", catalogItems: null } as never);
     await PATCH(req("PATCH", { customInstructions: "  Try the knots " }), ctx);
     expect(mockUpdate).toHaveBeenLastCalledWith({}, "biz_1", { customInstructions: "Try the knots" });
 
@@ -92,9 +92,22 @@ describe("/api/app/qr/[id]", () => {
     expect(mockUpdate).toHaveBeenLastCalledWith({}, "biz_1", { customInstructions: null });
   });
 
+  it("PATCH saves the item list and returns it", async () => {
+    const stored = JSON.stringify([{ name: "Hummus", type: "Sides", description: "" }]);
+    mockUpdate.mockResolvedValue({ customInstructions: null, catalogItems: stored } as never);
+    const res = await PATCH(req("PATCH", { catalogItems: [{ name: " Hummus ", type: "Sides" }] }), ctx);
+    expect(mockUpdate).toHaveBeenCalledWith({}, "biz_1", { catalogItems: stored });
+    expect(await res.json()).toMatchObject({ catalogItems: [{ name: "Hummus", type: "Sides", description: "" }] });
+  });
+
+  it("PATCH returns 400 for an item with no name", async () => {
+    expect((await PATCH(req("PATCH", { catalogItems: [{ name: "" }] }), ctx)).status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it("PATCH refreshPlace saves fresh Google info", async () => {
     mockPlace.mockResolvedValue({ name: "Joe's Pizza", writeReviewUrl: "https://g/new" } as never);
-    mockUpdate.mockResolvedValue({} as never);
+    mockUpdate.mockResolvedValue({ customInstructions: null, catalogItems: null } as never);
     await PATCH(req("PATCH", { refreshPlace: true }), ctx);
     expect(mockPlace).toHaveBeenCalledWith("ChIJ_joes");
     expect(mockUpdate).toHaveBeenCalledWith(

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { updateQr, type UpdateQrInput } from "@/lib/business-repo";
+import { shopCatalog } from "@/lib/catalog-items";
+import { catalogItemsInput } from "@/lib/catalog-items-input";
 import { deleteQr } from "@/lib/delete-account";
 import { fetchPlaceDetails } from "@/lib/places-details";
 import { effectivePlan, hasPaidFor } from "@/lib/plan";
@@ -15,9 +17,10 @@ type Ctx = { params: Promise<{ id: string }> };
 const updateSchema = z
   .object({
     customInstructions: z.string().max(4000).nullable().optional(),
+    catalogItems: catalogItemsInput.optional(),
     refreshPlace: z.literal(true).optional(),
   })
-  .refine((body) => body.customInstructions !== undefined || body.refreshPlace, {
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "nothing to update",
   });
 
@@ -43,9 +46,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
-  const { customInstructions, refreshPlace } = parsed.data;
+  const { customInstructions, catalogItems, refreshPlace } = parsed.data;
 
-  const input: UpdateQrInput = {};
+  const input: UpdateQrInput = { catalogItems };
   if (customInstructions !== undefined) {
     input.customInstructions = customInstructions?.trim() || null;
   }
@@ -64,6 +67,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const updated = await updateQr(db, qr.id, input);
   return NextResponse.json({
     customInstructions: updated.customInstructions,
+    catalogItems: shopCatalog(updated).items,
     detailsFetchedAt: updated.detailsFetchedAt,
   });
 }
