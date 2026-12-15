@@ -1,15 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useUpdateBusiness } from "@/hooks/useUpdateBusiness";
-import type { UpdateBusinessInput } from "@/lib/business-repo";
+import { useUpdateBusiness, type UpdateBusinessRequest } from "@/hooks/useUpdateBusiness";
 
 /** Saves admin changes to a QR, then reloads the page so every panel shows them. */
 export function useSaveQr(id: string) {
   const router = useRouter();
   const { updateBusiness, loading } = useUpdateBusiness();
 
-  async function save(input: UpdateBusinessInput, success: string): Promise<boolean> {
+  async function save(input: UpdateBusinessRequest, success: string): Promise<boolean> {
     const saved = (await updateBusiness(id, input)) !== null;
     if (!saved) {
       toast.error("Couldn't save. Try again.");

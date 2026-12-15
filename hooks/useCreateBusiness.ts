@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import type { CatalogItem } from "@/lib/catalog-items";
 import { api } from "./api";
 
 type CreateInput = {
@@ -7,6 +8,7 @@ type CreateInput = {
   placeId: string;
   tier: "BASIC" | "SAAS";
   customInstructions?: string;
+  catalogItems?: CatalogItem[];
 };
 
 type CreateResult = { slug: string };
