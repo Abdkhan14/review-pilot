@@ -1,10 +1,15 @@
 "use client";
 import { useState } from "react";
+import type { CatalogItem } from "@/lib/catalog-items";
 import { api } from "./api";
 
-type UpdateQrInput = { customInstructions: string } | { refreshPlace: true };
+type UpdateQrInput = { customInstructions: string; catalogItems: CatalogItem[] } | { refreshPlace: true };
 
-type UpdateQrResult = { customInstructions: string | null; detailsFetchedAt: string | null };
+type UpdateQrResult = {
+  customInstructions: string | null;
+  catalogItems: CatalogItem[];
+  detailsFetchedAt: string | null;
+};
 
 export function useUpdateQr(id: string) {
   const [loading, setLoading] = useState(false);
