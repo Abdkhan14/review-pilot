@@ -65,6 +65,7 @@ const SAAS_BUSINESS = {
   tier: "SAAS",
   placeId: "ChIJ123",
   customInstructions: null,
+  catalogItems: null,
   writeReviewUrl: SNAPSHOT.writeReviewUrl,
   details: JSON.stringify(SNAPSHOT),
   detailsFetchedAt: new Date("2026-09-20T00:00:00.000Z"),
@@ -212,6 +213,25 @@ describe("POST /api/b/[slug]/generate", () => {
       expect(call.customInstructions).not.toContain("Shawarma");
       expect(call.customInstructions).not.toContain("Hummus");
     }
+  });
+
+  it("assigns items stored in their own column and keeps the notes whole", async () => {
+    const businessWithItems = {
+      ...SAAS_BUSINESS,
+      customInstructions: "Ask for Sam.\n- cash only",
+      catalogItems: JSON.stringify([{ name: "Hummus", type: "Sides", description: "chickpea dip" }]),
+    };
+    mockFindBySlug.mockResolvedValue(businessWithItems as any);
+    mockGenerateDrafts.mockResolvedValue(THREE_DRAFTS);
+    await makePost("joes-pizza-ab12");
+
+    const [first, second] = mockBuildPrompt.mock.calls.map(([call]) => call);
+    expect(first).toMatchObject({
+      assignedItem: "Hummus",
+      itemContext: "chickpea dip",
+      customInstructions: "Ask for Sam.\n- cash only",
+    });
+    expect(second.assignedItem).toBeUndefined();
   });
 
   it("passes no assignedItem to any buildPrompt call when notes have no list items", async () => {

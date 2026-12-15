@@ -38,6 +38,7 @@ const TRIAL_QR = {
   placeId: "ChIJ_joes",
   ownerId: "usr_maria",
   customInstructions: null,
+  catalogItems: null,
   writeReviewUrl: "https://g/review",
   details: null,
   sponsoredPlan: null,

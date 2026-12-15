@@ -1,7 +1,7 @@
 /**
- * Parses and samples catalog items from customInstructions.
+ * A shop's catalog items, and how drafts pick from them.
  *
- * Format:
+ * Older shops keep their items inside customInstructions, in this format:
  *   Optional prose lines (override guidance for the model).
  *
  *   # Group heading
@@ -22,7 +22,7 @@ export type CatalogItem = { name: string; type: string; description: string };
 export type Catalog = {
   /** Non-item lines joined together — the override guidance prose. */
   prose: string;
-  /** Every item; its type is the "#" heading it sat under, or "" when it had none. */
+  /** Every item. For items parsed from notes, the type is the "#" heading above them, or "" with none. */
   items: CatalogItem[];
 };
 
@@ -76,6 +76,16 @@ export function parseCatalog(notes: string): Catalog {
   }
 
   return { prose: proseLines.join("\n").trim(), items };
+}
+
+/**
+ * A shop's notes and items. Rows saved before items had their own column
+ * still hold them as bullets inside customInstructions.
+ */
+export function shopCatalog(shop: { customInstructions: string | null; catalogItems: string | null }): Catalog {
+  const notes = shop.customInstructions ?? "";
+  if (shop.catalogItems === null) return parseCatalog(notes);
+  return { prose: notes.trim(), items: JSON.parse(shop.catalogItems) as CatalogItem[] };
 }
 
 /** Items that share a type, ignoring case, form one group. */
