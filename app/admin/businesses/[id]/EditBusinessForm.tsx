@@ -5,6 +5,8 @@ import { tokens } from "@/app/tokens";
 import { useUpdateBusiness } from "@/hooks/useUpdateBusiness";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { CatalogItemsEditor } from "@/components/catalog/CatalogItemsEditor";
+import { namedItems, type CatalogItem } from "@/lib/catalog-items";
 import { SHOP_NOTES_HELP, SHOP_NOTES_PLACEHOLDER } from "@/lib/shop-notes";
 
 type Props = {
@@ -14,7 +16,8 @@ type Props = {
   scanUrl: string;
   /** Null for owned QRs, whose plan comes from payments rather than a tier. */
   initialTier: "BASIC" | "SAAS" | null;
-  initialCustomInstructions: string | null;
+  initialNotes: string;
+  initialItems: CatalogItem[];
 };
 
 export default function EditBusinessForm({
@@ -23,16 +26,16 @@ export default function EditBusinessForm({
   slug,
   scanUrl,
   initialTier,
-  initialCustomInstructions,
+  initialNotes,
+  initialItems,
 }: Props) {
   const router = useRouter();
   const { updateBusiness, loading, error } = useUpdateBusiness();
 
   const hasTier = initialTier !== null;
   const [tier, setTier] = useState<"BASIC" | "SAAS" | "">(initialTier ?? "");
-  const [customInstructions, setCustomInstructions] = useState(
-    initialCustomInstructions ?? ""
-  );
+  const [customInstructions, setCustomInstructions] = useState(initialNotes);
+  const [items, setItems] = useState(initialItems);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -48,6 +51,7 @@ export default function EditBusinessForm({
     const result = await updateBusiness(id, {
       ...(hasTier && { tier: tier as "BASIC" | "SAAS" }),
       customInstructions: customInstructions.trim() || null,
+      catalogItems: namedItems(items),
     });
 
     if (result) {
@@ -117,10 +121,13 @@ export default function EditBusinessForm({
         id="customInstructions"
         value={customInstructions}
         onChange={(e) => setCustomInstructions(e.target.value)}
-        rows={8}
+        rows={4}
         placeholder={SHOP_NOTES_PLACEHOLDER}
-        className={`rounded-md border ${tokens.border} bg-white px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-zinc-400 font-mono`}
+        className={`rounded-md border ${tokens.border} bg-white px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-zinc-400`}
       />
+
+      <p className="text-sm font-medium">Menu or services (optional)</p>
+      <CatalogItemsEditor items={items} onChange={setItems} />
 
       {displayError && (
         <Alert variant="destructive">{displayError}</Alert>

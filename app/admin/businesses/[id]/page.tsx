@@ -3,6 +3,7 @@ import type { Business } from "@prisma/client";
 import { BackLink } from "@/components/app/BackLink";
 import { canLogInAs, findOwnerSummary } from "@/lib/admin-users";
 import { findById } from "@/lib/business-repo";
+import { shopCatalog } from "@/lib/catalog-items";
 import { db } from "@/lib/db";
 import { encodeQrSvg } from "@/lib/encode-qr";
 import { shortDate } from "@/lib/format";
@@ -58,6 +59,7 @@ export default async function EditBusinessPage({
 
   const scanUrl = scanUrlFor(process.env.APP_URL ?? "", business);
   const owned = business.ownerId !== null;
+  const catalog = shopCatalog(business);
 
   const [svg, handoffRow, limits, owner] = await Promise.all([
     encodeQrSvg(scanUrl),
@@ -87,7 +89,8 @@ export default async function EditBusinessPage({
         slug={business.slug}
         scanUrl={scanUrl}
         initialTier={owned ? null : (business.tier as "BASIC" | "SAAS")}
-        initialCustomInstructions={business.customInstructions ?? null}
+        initialNotes={catalog.prose}
+        initialItems={catalog.items}
       />
       <HandoffPanel
         businessId={business.id}

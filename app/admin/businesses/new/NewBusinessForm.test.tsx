@@ -32,7 +32,7 @@ describe("NewBusinessForm", () => {
     fireEvent.change(screen.getByLabelText(/^tier$/i), { target: { value: tier } });
   }
 
-  it("submits the four fields to createBusiness", async () => {
+  it("submits the fields and the item list to createBusiness", async () => {
     mockCreateBusiness.mockResolvedValue({ slug: "joes-pizza-ab12" });
     render(<NewBusinessForm />);
 
@@ -40,6 +40,8 @@ describe("NewBusinessForm", () => {
     fireEvent.change(screen.getByLabelText(/shop notes/i), {
       target: { value: "mention the garlic knots" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /add item/i }));
+    fireEvent.change(screen.getByLabelText("Name of item 1"), { target: { value: "Garlic Knots" } });
     fireEvent.click(screen.getByRole("button", { name: /create business/i }));
 
     await waitFor(() =>
@@ -48,6 +50,7 @@ describe("NewBusinessForm", () => {
         placeId: "ChIJ123",
         tier: "BASIC",
         customInstructions: "mention the garlic knots",
+        catalogItems: [{ name: "Garlic Knots", type: "", description: "" }],
       })
     );
   });
