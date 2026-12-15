@@ -2,6 +2,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { isNewLandingEnabled } from "@/lib/flags";
 import { ipFromHeaders, rateLimitKey, checkRateLimit } from "@/lib/rate-limit";
+import { parseCatalog } from "@/lib/catalog-items";
 import { db } from "@/lib/db";
 import { getLimits } from "@/lib/settings";
 import { isExpired, placeLimit, triesLeft } from "@/lib/demo";
@@ -67,10 +68,7 @@ export const POST = trackGeneration(async (
   });
 
   try {
-    const reviews = await writeReviewDrafts(
-      snapshot,
-      session.customInstructions ?? undefined,
-    );
+    const reviews = await writeReviewDrafts(snapshot, parseCatalog(session.customInstructions ?? ""));
 
     const freshPlace = await db.demoPlace.findUnique({
       where: { placeId: session.placeId },
