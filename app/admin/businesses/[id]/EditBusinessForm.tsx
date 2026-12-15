@@ -5,7 +5,8 @@ import { tokens } from "@/app/tokens";
 import { useUpdateBusiness } from "@/hooks/useUpdateBusiness";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { SHOP_NOTES_HELP, SHOP_NOTES_PLACEHOLDER } from "@/lib/shop-notes";
+import { ShopDetailsFields } from "@/components/catalog/ShopDetailsFields";
+import { namedItems, type CatalogItem } from "@/lib/catalog-items";
 
 type Props = {
   id: string;
@@ -14,7 +15,10 @@ type Props = {
   scanUrl: string;
   /** Null for owned QRs, whose plan comes from payments rather than a tier. */
   initialTier: "BASIC" | "SAAS" | null;
-  initialCustomInstructions: string | null;
+  /** For owned QRs, whether the current plan shows drafts. A business with a tier goes by the tier. */
+  planWritesDrafts: boolean;
+  initialNotes: string;
+  initialItems: CatalogItem[];
 };
 
 export default function EditBusinessForm({
@@ -23,17 +27,20 @@ export default function EditBusinessForm({
   slug,
   scanUrl,
   initialTier,
-  initialCustomInstructions,
+  planWritesDrafts,
+  initialNotes,
+  initialItems,
 }: Props) {
   const router = useRouter();
   const { updateBusiness, loading, error } = useUpdateBusiness();
 
   const hasTier = initialTier !== null;
   const [tier, setTier] = useState<"BASIC" | "SAAS" | "">(initialTier ?? "");
-  const [customInstructions, setCustomInstructions] = useState(
-    initialCustomInstructions ?? ""
-  );
+  const [customInstructions, setCustomInstructions] = useState(initialNotes);
+  const [items, setItems] = useState(initialItems);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+  // Shop details only feed drafts, so they are hidden where no drafts are shown.
+  const asksForShopDetails = hasTier ? tier === "SAAS" : planWritesDrafts;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,7 +54,10 @@ export default function EditBusinessForm({
 
     const result = await updateBusiness(id, {
       ...(hasTier && { tier: tier as "BASIC" | "SAAS" }),
-      customInstructions: customInstructions.trim() || null,
+      ...(asksForShopDetails && {
+        customInstructions: customInstructions.trim() || null,
+        catalogItems: namedItems(items),
+      }),
     });
 
     if (result) {
@@ -107,28 +117,27 @@ export default function EditBusinessForm({
         </>
       )}
 
-      <label htmlFor="customInstructions" className="text-sm font-medium">
-        Shop notes (optional)
-      </label>
-      <p className="text-xs text-zinc-500 -mt-2">
-        {SHOP_NOTES_HELP}
-      </p>
-      <textarea
-        id="customInstructions"
-        value={customInstructions}
-        onChange={(e) => setCustomInstructions(e.target.value)}
-        rows={8}
-        placeholder={SHOP_NOTES_PLACEHOLDER}
-        className={`rounded-md border ${tokens.border} bg-white px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-zinc-400 font-mono`}
-      />
+      {asksForShopDetails && (
+        <div>
+          <p className="mb-3 text-sm font-medium">About the shop (optional)</p>
+          <ShopDetailsFields
+            notes={customInstructions}
+            items={items}
+            onNotesChange={setCustomInstructions}
+            onItemsChange={setItems}
+          />
+        </div>
+      )}
 
       {displayError && (
         <Alert variant="destructive">{displayError}</Alert>
       )}
 
-      <Button type="submit" variant="outline" disabled={loading} className="w-full">
-        {loading ? "Saving…" : "Save changes"}
-      </Button>
+      {(hasTier || asksForShopDetails) && (
+        <Button type="submit" variant="outline" disabled={loading} className="w-full">
+          {loading ? "Saving…" : "Save changes"}
+        </Button>
+      )}
     </form>
   );
 }

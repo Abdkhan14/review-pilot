@@ -1,7 +1,11 @@
 "use client";
 import { useState } from "react";
 import type { UpdateBusinessInput } from "@/lib/business-repo";
+import type { CatalogItem } from "@/lib/catalog-items";
 import { api } from "./api";
+
+/** What the form sends: the server encodes the item list before it reaches the repo. */
+export type UpdateBusinessRequest = Omit<UpdateBusinessInput, "catalogItems"> & { catalogItems?: CatalogItem[] };
 
 type UpdateResult = { slug: string; tier: string };
 
@@ -12,7 +16,7 @@ export function useUpdateBusiness() {
 
   async function updateBusiness(
     id: string,
-    input: UpdateBusinessInput
+    input: UpdateBusinessRequest
   ): Promise<UpdateResult | null> {
     setLoading(true);
     setError(null);
