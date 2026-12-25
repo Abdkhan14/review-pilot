@@ -14,7 +14,7 @@ vi.mock("@/lib/review-polish", () => ({
 }));
 
 import { generateDrafts } from "@/lib/generate-drafts";
-import { pickCatalogItems, buildSlots, writeReviewDrafts, type DraftReview } from "./review-drafts";
+import { buildSlots, writeReviewDrafts, type DraftReview } from "./review-drafts";
 import type { PlaceSnapshot } from "./place-snapshot";
 
 const mockGenerateDrafts = vi.mocked(generateDrafts);
@@ -27,6 +27,8 @@ const SNAPSHOT: PlaceSnapshot = {
   fetchedAt: new Date().toISOString(),
 };
 
+const NO_CATALOG = { prose: "", items: [] };
+
 const STUB_DRAFTS: DraftReview[] = [
   { id: "a", angle: "food", text: "Great pizza!" },
   { id: "b", angle: "service", text: "Loved the crust." },
@@ -35,20 +37,6 @@ const STUB_DRAFTS: DraftReview[] = [
 
 beforeEach(() => {
   mockGenerateDrafts.mockReset();
-});
-
-describe("pickCatalogItems", () => {
-  it("returns empty arrays when rawNotes is undefined", () => {
-    const result = pickCatalogItems(undefined);
-    expect(result.itemNames).toEqual([]);
-    expect(result.promptNotes).toBeUndefined();
-  });
-
-  it("returns rawNotes as promptNotes when no catalog items are found", () => {
-    const result = pickCatalogItems("Just some prose with no items.");
-    expect(result.promptNotes).toBe("Just some prose with no items.");
-    expect(result.itemNames).toEqual([]);
-  });
 });
 
 describe("buildSlots", () => {
@@ -66,7 +54,7 @@ describe("buildSlots", () => {
 describe("writeReviewDrafts", () => {
   it("calls generateDrafts and returns the drafts", async () => {
     mockGenerateDrafts.mockResolvedValue(STUB_DRAFTS);
-    const reviews = await writeReviewDrafts(SNAPSHOT, undefined);
+    const reviews = await writeReviewDrafts(SNAPSHOT, NO_CATALOG);
     expect(mockGenerateDrafts).toHaveBeenCalledOnce();
     expect(reviews).toHaveLength(3);
     expect(reviews[0].text).toBe("Great pizza!");
@@ -75,7 +63,7 @@ describe("writeReviewDrafts", () => {
   it("propagates GenerationError from generateDrafts", async () => {
     const { GenerationError } = await import("@/lib/generate-drafts");
     mockGenerateDrafts.mockRejectedValue(new GenerationError("boom"));
-    await expect(writeReviewDrafts(SNAPSHOT, undefined)).rejects.toBeInstanceOf(
+    await expect(writeReviewDrafts(SNAPSHOT, NO_CATALOG)).rejects.toBeInstanceOf(
       GenerationError,
     );
   });

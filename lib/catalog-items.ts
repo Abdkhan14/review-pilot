@@ -16,13 +16,14 @@
 /** Number of review drafts generated per request. All sizing in this module uses this constant. */
 export const DRAFT_COUNT = 3;
 
-export type CatalogGroup = { label: string; items: string[] };
+/** One thing the shop sells. Drafts are spread across types; the description is context for the model only. */
+export type CatalogItem = { name: string; type: string; description: string };
 
 export type Catalog = {
   /** Non-item lines joined together — the override guidance prose. */
   prose: string;
-  /** Item groups; if the notes have no "#" headings all items share a single unnamed group. */
-  groups: CatalogGroup[];
+  /** Every item; its type is the "#" heading it sat under, or "" when it had none. */
+  items: CatalogItem[];
 };
 
 /**
@@ -48,34 +49,25 @@ export function splitItem(raw: string): { name: string; description?: string } {
   return { name, description };
 }
 
-/** Parse raw customInstructions into prose + grouped items. */
+/** Parse raw customInstructions into prose + items. */
 export function parseCatalog(notes: string): Catalog {
-  const lines = notes.split("\n");
-
   const proseLines: string[] = [];
-  const groups: CatalogGroup[] = [];
-  let currentGroup: CatalogGroup | null = null;
+  const items: CatalogItem[] = [];
+  let type = "";
 
-  for (const raw of lines) {
+  for (const raw of notes.split("\n")) {
     const line = raw.trimEnd();
 
     // Group heading
     if (/^#+\s+\S/.test(line)) {
-      const label = line.replace(/^#+\s+/, "").trim();
-      currentGroup = { label, items: [] };
-      groups.push(currentGroup);
+      type = line.replace(/^#+\s+/, "").trim();
       continue;
     }
 
     // Bullet item
     if (/^[-*•]\s+\S/.test(line)) {
-      const item = line.replace(/^[-*•]\s+/, "").trim();
-      if (!currentGroup) {
-        // Items before any heading go into an unnamed group.
-        currentGroup = { label: "", items: [] };
-        groups.push(currentGroup);
-      }
-      currentGroup.items.push(item);
+      const { name, description = "" } = splitItem(line.replace(/^[-*•]\s+/, ""));
+      items.push({ name, type, description });
       continue;
     }
 
@@ -83,13 +75,17 @@ export function parseCatalog(notes: string): Catalog {
     proseLines.push(line);
   }
 
-  // Drop groups that ended up with no items (heading with no bullets).
-  const filledGroups = groups.filter((g) => g.items.length > 0);
+  return { prose: proseLines.join("\n").trim(), items };
+}
 
-  return {
-    prose: proseLines.join("\n").trim(),
-    groups: filledGroups,
-  };
+/** Items that share a type, ignoring case, form one group. */
+function groupByType(items: CatalogItem[]): CatalogItem[][] {
+  const groups = new Map<string, CatalogItem[]>();
+  for (const item of items) {
+    const key = item.type.trim().toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()];
 }
 
 /** Fisher-Yates in-place shuffle. */
@@ -103,38 +99,33 @@ function shuffle<T>(arr: T[]): T[] {
 
 /**
  * Pick up to `n` items from the catalog, preferring one item per group
- * when there are multiple groups. Returns the names of the chosen items.
+ * when there are multiple groups.
  */
-export function sampleItems(catalog: Catalog, n = DRAFT_COUNT): string[] {
-  const { groups } = catalog;
-  if (groups.length === 0) return [];
-
-  const totalItems = groups.reduce((sum, g) => sum + g.items.length, 0);
+export function sampleItems(catalog: Catalog, n = DRAFT_COUNT): CatalogItem[] {
+  const totalItems = catalog.items.length;
   if (totalItems === 0) return [];
 
   const take = Math.min(n, totalItems);
+  const groups = groupByType(catalog.items);
 
   if (groups.length === 1) {
     // Only one group — just shuffle and take.
-    return shuffle([...groups[0].items]).slice(0, take);
+    return shuffle(groups[0]).slice(0, take);
   }
 
   // Multiple groups: shuffle groups, then pick one item per group in rotation
   // until we have `take` items. This spreads picks across groups.
-  const shuffledGroups = shuffle(
-    groups.map((g) => ({ label: g.label, items: shuffle([...g.items]) })),
-  );
+  const shuffledGroups = shuffle(groups.map((group) => shuffle(group)));
 
-  const picked: string[] = [];
+  const picked: CatalogItem[] = [];
   let round = 0;
 
   while (picked.length < take) {
-    const groupIdx = round % shuffledGroups.length;
-    const group = shuffledGroups[groupIdx];
+    const group = shuffledGroups[round % shuffledGroups.length];
     const itemIdx = Math.floor(round / shuffledGroups.length);
 
-    if (itemIdx < group.items.length) {
-      picked.push(group.items[itemIdx]);
+    if (itemIdx < group.length) {
+      picked.push(group[itemIdx]);
     }
 
     round++;
