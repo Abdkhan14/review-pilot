@@ -21,8 +21,11 @@ const catalogItem = z.object({
     .default(""),
 });
 
-/** Checks an item list sent by a client and encodes it the way a Business row stores it. */
-export const catalogItemsInput = z
-  .array(catalogItem, { error: "catalogItems must be a list of items" })
-  .max(CATALOG_LIMITS.items, { error: `a shop can have at most ${CATALOG_LIMITS.items} items` })
-  .transform((items) => JSON.stringify(items));
+/** Checks an item list sent by a client and encodes it the way a row stores it. */
+export const catalogItemsUpTo = (maxItems: number) =>
+  z
+    .array(catalogItem, { error: "catalogItems must be a list of items" })
+    .max(maxItems, { error: `a shop can have at most ${maxItems} items` })
+    .transform((items) => JSON.stringify(items));
+
+export const catalogItemsInput = catalogItemsUpTo(CATALOG_LIMITS.items);

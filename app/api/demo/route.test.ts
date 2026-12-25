@@ -73,6 +73,7 @@ const SESSION = {
   placeId: "ChIJabc",
   ipHash: "hashed-ip",
   customInstructions: null,
+  catalogItems: null,
   generations: 0,
   createdAt: new Date(),
   expiresAt: new Date(Date.now() + 86_400_000),
@@ -173,6 +174,28 @@ describe("POST /api/demo", () => {
     const res = await POST(makePost({ placeId: "ChIJabc", notes: "great food" }));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "used_up" });
+  });
+
+  it("stores the menu items with the session", async () => {
+    const res = await POST(makePost({ placeId: "ChIJabc", notes: "great food", catalogItems: [{ name: "Garlic Knots" }] }));
+    expect(res.status).toBe(200);
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.anything(),
+      "ChIJabc",
+      expect.any(String),
+      {
+        customInstructions: "great food",
+        catalogItems: JSON.stringify([{ name: "Garlic Knots", type: "", description: "" }]),
+      },
+      expect.any(Date),
+    );
+  });
+
+  it("returns 400 for more menu items than a demo takes", async () => {
+    const catalogItems = Array.from({ length: 11 }, (_, i) => ({ name: `Item ${i}` }));
+    const res = await POST(makePost({ placeId: "ChIJabc", notes: "great food", catalogItems }));
+    expect(res.status).toBe(400);
+    expect(mockCreateSession).not.toHaveBeenCalled();
   });
 
   it("returns session data on success", async () => {

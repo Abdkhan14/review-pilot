@@ -61,11 +61,13 @@ describe("createSession and findSession", () => {
   it("round-trips a session through the database", async () => {
     await findOrCreatePlace(db, "ChIJabc", fetchDetails);
     const now = new Date();
-    const sess = await createSession(db, "ChIJabc", "hash-abc", "great food", now);
+    const catalogItems = JSON.stringify([{ name: "Garlic Knots", type: "Sides", description: "" }]);
+    const sess = await createSession(db, "ChIJabc", "hash-abc", { customInstructions: "great food", catalogItems }, now);
 
     expect(sess.id).toHaveLength(6);
     expect(sess.placeId).toBe("ChIJabc");
     expect(sess.customInstructions).toBe("great food");
+    expect(sess.catalogItems).toBe(catalogItems);
 
     const found = await findSession(db, sess.id);
     expect(found?.id).toBe(sess.id);

@@ -51,6 +51,7 @@ const SESSION = {
   place: PLACE,
   ipHash: "hash",
   customInstructions: null,
+  catalogItems: null,
   generations: 0,
   createdAt: new Date(),
   expiresAt: new Date(Date.now() + 86_400_000),

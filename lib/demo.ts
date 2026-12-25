@@ -4,6 +4,9 @@ import type { AppLimits } from "@/lib/settings";
 export const DEMO_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const PRUNE_AFTER_MS = 2 * 24 * 60 * 60 * 1000; // 2 days
 
+/** A demo is open to anyone, so it takes far less than a signed-in owner may save. */
+export const DEMO_LIMITS = { notes: 500, items: 10 } as const;
+
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /** Returns 6 random base62 characters using the Web Crypto API. */

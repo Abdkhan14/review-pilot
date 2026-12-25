@@ -38,12 +38,17 @@ export async function findOrCreatePlace(
   });
 }
 
+export type DemoShopDetails = {
+  customInstructions: string;
+  catalogItems?: string; // JSON string of CatalogItem[]
+};
+
 /** Creates a new DemoSession row with a 24-hour expiry. */
 export async function createSession(
   db: PrismaClient,
   placeId: string,
   ipHash: string,
-  customInstructions: string | undefined,
+  shop: DemoShopDetails,
   now: Date,
 ): Promise<DemoSession> {
   return db.demoSession.create({
@@ -51,7 +56,7 @@ export async function createSession(
       id: newDemoId(),
       placeId,
       ipHash,
-      customInstructions: customInstructions ?? null,
+      ...shop,
       expiresAt: new Date(now.getTime() + DEMO_TTL_MS),
     },
   });
