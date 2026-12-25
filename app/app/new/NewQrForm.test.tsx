@@ -47,15 +47,32 @@ describe("NewQrForm", () => {
 
     fireEvent.mouseDown(screen.getByRole("option", { name: /joe's pizza/i }));
     fireEvent.change(screen.getByLabelText("Shop notes"), { target: { value: "Try the knots" } });
+    fireEvent.change(screen.getByLabelText("Name of item 1"), { target: { value: "Garlic Knots" } });
     submit();
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/app/qr/biz_1"));
     expect(mockCreateQr).toHaveBeenCalledWith({
       placeId: "ChIJ_joes",
       notes: "Try the knots",
+      catalogItems: [{ name: "Garlic Knots", type: "", description: "" }],
       plan: "trial",
       sessionToken: "tok",
     });
+  });
+
+  it("leaves shop notes and menu items out of a Basic QR, which writes no drafts", async () => {
+    mockCreateQr.mockResolvedValue({ id: "biz_1", slug: "joes-ab12", checkoutUrl: null });
+    render(<NewQrForm trialUse={null} limits={LIMITS} />);
+
+    fireEvent.mouseDown(screen.getByRole("option", { name: /joe's pizza/i }));
+    fireEvent.change(screen.getByLabelText("Shop notes"), { target: { value: "Try the knots" } });
+    fireEvent.click(screen.getByRole("radio", { name: /basic/i }));
+    expect(screen.queryByLabelText("Shop notes")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue to payment · $20" }));
+
+    await waitFor(() =>
+      expect(mockCreateQr).toHaveBeenCalledWith(expect.objectContaining({ plan: "basic", notes: "", catalogItems: [] })),
+    );
   });
 
   it("disables the trial once the account has used it and starts on Basic", () => {

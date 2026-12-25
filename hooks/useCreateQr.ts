@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import type { PlanChoice } from "@/components/app/PlanPicker";
+import type { CatalogItem } from "@/lib/catalog-items";
 import { api } from "./api";
 
 type CreateQrInput = {
   placeId: string;
   notes: string;
+  catalogItems: CatalogItem[];
   plan: PlanChoice;
   sessionToken: string;
 };

@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ShopDetailsFields } from "@/components/catalog/ShopDetailsFields";
 import { PlaceSearch } from "@/components/places/PlaceSearch";
 import { PlanPicker, type PlanChoice, type PlanOption } from "@/components/app/PlanPicker";
 import { useCreateQr, type CreateQrError } from "@/hooks/useCreateQr";
 import { usePlaceSearch, type PlaceSuggestion } from "@/hooks/usePlaceSearch";
-import { PLAN_PRICES } from "@/lib/plan";
-import { SHOP_NOTES_HELP, SHOP_NOTES_PLACEHOLDER } from "@/lib/shop-notes";
+import { namedItems, type CatalogItem } from "@/lib/catalog-items";
+import { PLAN_PRICES, writesDrafts } from "@/lib/plan";
 
 type TrialUse = { date: string; qrName: string | null };
 
@@ -85,9 +85,11 @@ export function NewQrForm(props: Props) {
   const { createQr, loading, error } = useCreateQr();
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
   const [notes, setNotes] = useState("");
+  const [items, setItems] = useState<CatalogItem[]>([]);
   const [plan, setPlan] = useState<PlanChoice>(props.trialUse ? "basic" : "trial");
   const [openingCheckout, setOpeningCheckout] = useState(false);
   const [missingPlace, setMissingPlace] = useState(false);
+  const asksForShopDetails = writesDrafts(plan);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,7 +97,13 @@ export function NewQrForm(props: Props) {
       setMissingPlace(true);
       return;
     }
-    const qr = await createQr({ placeId: place.placeId, notes, plan, sessionToken: search.sessionToken });
+    const qr = await createQr({
+      placeId: place.placeId,
+      notes: asksForShopDetails ? notes : "",
+      catalogItems: asksForShopDetails ? namedItems(items) : [],
+      plan,
+      sessionToken: search.sessionToken,
+    });
     if (!qr) return;
     if (plan === "trial") {
       router.push(`/app/qr/${qr.id}`);
@@ -135,26 +143,19 @@ export function NewQrForm(props: Props) {
         )}
       </Step>
 
-      <Step number={2} title={<>Shop notes <span className="font-normal text-zinc-500">(optional)</span></>}>
-        <p className="text-sm text-zinc-600">{SHOP_NOTES_HELP}</p>
-        <Textarea
-          aria-label="Shop notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={10}
-          maxLength={4000}
-          placeholder={SHOP_NOTES_PLACEHOLDER}
-          className="font-mono"
-        />
-      </Step>
-
-      <Step number={3} title="Pick a plan">
+      <Step number={2} title="Pick a plan">
         <PlanPicker options={planOptions(props)} value={plan} onChange={setPlan} />
         <p className="text-sm text-zinc-500">
           You can add Basic or Assisted later from the QR&apos;s page. Basic and Assisted stack: when
           Assisted ends, scans fall back to Basic.
         </p>
       </Step>
+
+      {asksForShopDetails && (
+        <Step number={3} title={<>About your shop <span className="font-normal text-zinc-500">(optional)</span></>}>
+          <ShopDetailsFields notes={notes} items={items} onNotesChange={setNotes} onItemsChange={setItems} />
+        </Step>
+      )}
 
       {error && <Alert variant="destructive">{errorMessage(error, place?.name)}</Alert>}
 

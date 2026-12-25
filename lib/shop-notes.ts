@@ -1,5 +1,9 @@
-export const SHOP_NOTES_HELP =
-  "Prose on any line overrides model defaults. Add item groups so the generator assigns a different subject to each review draft.";
+export const SHOP_DETAILS_HELP =
+  "This helps your customers write their review. The more you add, the better the reviews for your business.";
 
-export const SHOP_NOTES_PLACEHOLDER =
-  "Always mention the open kitchen.\n\n# Mains\n- Chicken Shawarma Platter\n- Mixed Grill\n\n# Sides\n- Hummus\n- Falafel\n\n# Drinks\n- Mint Tea";
+export const SHOP_NOTES_HELP =
+  "Anything worth knowing when writing reviews for your shop, like what you're known for or who to mention by name.";
+
+export const SHOP_NOTES_PLACEHOLDER = "We're known for our open kitchen. Sam runs the front of house.";
+
+export const SHOP_NOTES_MAX_LENGTH = 4000;
