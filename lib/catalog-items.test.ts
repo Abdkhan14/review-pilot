@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseCatalog, sampleItems, splitItem, type CatalogItem } from "./catalog-items";
+import { parseCatalog, sampleItems, shopCatalog, splitItem, type CatalogItem } from "./catalog-items";
 
 // ─── splitItem ───────────────────────────────────────────────────────────────
 
@@ -102,6 +102,31 @@ describe("parseCatalog", () => {
   it("trims trailing whitespace from item names", () => {
     const result = parseCatalog("- Chicken Shawarma   \n- Mixed Grill\t");
     expect(names(result.items)).toEqual(["Chicken Shawarma", "Mixed Grill"]);
+  });
+});
+
+// ─── shopCatalog ─────────────────────────────────────────────────────────────
+
+describe("shopCatalog", () => {
+  it("reads stored items and leaves the notes as prose, bullets included", () => {
+    const hummus = { name: "Hummus", type: "Sides", description: "chickpea dip" };
+    const catalog = shopCatalog({
+      customInstructions: "Ask for Sam.\n- cash only",
+      catalogItems: JSON.stringify([hummus]),
+    });
+    expect(catalog).toEqual({ prose: "Ask for Sam.\n- cash only", items: [hummus] });
+  });
+
+  it("parses the notes of a shop with no stored items", () => {
+    const catalog = shopCatalog({ customInstructions: "Ask for Sam.\n\n# Sides\n- Hummus", catalogItems: null });
+    expect(catalog).toEqual({
+      prose: "Ask for Sam.",
+      items: [{ name: "Hummus", type: "Sides", description: "" }],
+    });
+  });
+
+  it("is empty for a shop with neither", () => {
+    expect(shopCatalog({ customInstructions: null, catalogItems: null })).toEqual({ prose: "", items: [] });
   });
 });
 
