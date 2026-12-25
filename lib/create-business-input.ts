@@ -1,4 +1,5 @@
 import type { CreateBusinessInput } from "./business-repo";
+import { catalogItemsInput } from "./catalog-items-input";
 
 export type ParseResult =
   | { ok: true; input: CreateBusinessInput }
@@ -14,7 +15,7 @@ export function parseCreateBusinessInput(body: unknown): ParseResult {
   }
 
   const raw = body as Record<string, unknown>;
-  const { name, placeId, tier, customInstructions } = raw;
+  const { name, placeId, tier, customInstructions, catalogItems } = raw;
 
   if (typeof name !== "string" || name.trim() === "") {
     return { ok: false, error: "name is required and must be a non-empty string" };
@@ -34,6 +35,12 @@ export function parseCreateBusinessInput(body: unknown): ParseResult {
 
   if (typeof customInstructions === "string" && customInstructions.trim() !== "") {
     input.customInstructions = customInstructions.trim();
+  }
+
+  if (catalogItems !== undefined) {
+    const items = catalogItemsInput.safeParse(catalogItems);
+    if (!items.success) return { ok: false, error: items.error.issues[0].message };
+    input.catalogItems = items.data;
   }
 
   return { ok: true, input };

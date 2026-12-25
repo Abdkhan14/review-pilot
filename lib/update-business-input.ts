@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { UpdateBusinessInput } from "./business-repo";
+import { catalogItemsInput } from "./catalog-items-input";
 import { SPONSORED_PLAN } from "./plan";
 
 export type UpdateParseResult =
@@ -16,6 +17,7 @@ const emptyToNull = (notes: string | null | undefined) =>
 const updateSchema = z.object({
   tier: z.enum(["BASIC", "SAAS"], { error: 'tier must be "BASIC" or "SAAS"' }).optional(),
   customInstructions: z.string().nullable().optional().transform(emptyToNull),
+  catalogItems: catalogItemsInput.optional(),
   sponsoredPlan: z
     .enum([SPONSORED_PLAN.basic, SPONSORED_PLAN.assisted], { error: 'sponsoredPlan must be "BASIC", "ASSISTED" or null' })
     .nullable()
