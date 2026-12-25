@@ -25,23 +25,43 @@ const defaultProps = {
   slug: "joes-pizza-ab12",
   scanUrl: "https://example.com/b/joes-pizza-ab12",
   initialTier: "BASIC" as const,
-  initialCustomInstructions: null,
+  planWritesDrafts: false,
+  initialNotes: "",
+  initialItems: [{ name: "Hummus", type: "Sides", description: "" }],
 };
 
 describe("EditBusinessForm", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
-  it("hides the tier for owned QRs and saves only the shop notes", async () => {
+  it("hides the tier for owned QRs and saves the shop notes and items", async () => {
     mockUpdateBusiness.mockResolvedValue({ slug: defaultProps.slug, tier: "OWNED" });
-    render(<EditBusinessForm {...defaultProps} initialTier={null} />);
+    render(<EditBusinessForm {...defaultProps} initialTier={null} planWritesDrafts />);
     expect(screen.queryByLabelText("Tier")).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Shop notes (optional)"), { target: { value: "Try the knots" } });
+    fireEvent.change(screen.getByLabelText("Shop notes"), { target: { value: "Try the knots" } });
+    fireEvent.click(screen.getByRole("button", { name: /add item/i }));
+    fireEvent.change(screen.getByLabelText("Name of item 2"), { target: { value: "Falafel" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
-      expect(mockUpdateBusiness).toHaveBeenCalledWith(defaultProps.id, { customInstructions: "Try the knots" }),
+      expect(mockUpdateBusiness).toHaveBeenCalledWith(defaultProps.id, {
+        customInstructions: "Try the knots",
+        catalogItems: [...defaultProps.initialItems, { name: "Falafel", type: "Sides", description: "" }],
+      }),
     );
+  });
+
+  it("leaves shop details out where no drafts are shown", async () => {
+    mockUpdateBusiness.mockResolvedValue({ slug: defaultProps.slug, tier: "BASIC" });
+    const { unmount } = render(<EditBusinessForm {...defaultProps} />);
+    expect(screen.queryByLabelText("Shop notes")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(mockUpdateBusiness).toHaveBeenCalledWith(defaultProps.id, { tier: "BASIC" }));
+    unmount();
+
+    render(<EditBusinessForm {...defaultProps} initialTier={null} />);
+    expect(screen.queryByLabelText("Shop notes")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   it("links to the scan URL the QR code opens", () => {
@@ -73,6 +93,7 @@ describe("EditBusinessForm", () => {
       expect(mockUpdateBusiness).toHaveBeenCalledWith("cuid-abc123", {
         tier: "SAAS",
         customInstructions: "mention the garlic knots",
+        catalogItems: defaultProps.initialItems,
       })
     );
   });
@@ -105,12 +126,12 @@ describe("EditBusinessForm", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("prefills tier with initialTier", () => {
+  it("prefills the tier, shop notes and items", () => {
     render(
       <EditBusinessForm
         {...defaultProps}
         initialTier="SAAS"
-        initialCustomInstructions="some notes"
+        initialNotes="some notes"
       />
     );
     const select = screen.getByLabelText(/^tier$/i) as HTMLSelectElement;
@@ -118,6 +139,7 @@ describe("EditBusinessForm", () => {
 
     const textarea = screen.getByLabelText(/shop notes/i) as HTMLTextAreaElement;
     expect(textarea.value).toBe("some notes");
+    expect((screen.getByLabelText("Name of item 1") as HTMLInputElement).value).toBe("Hummus");
   });
 
 });

@@ -5,7 +5,8 @@ import { tokens } from "@/app/tokens";
 import { useCreateBusiness } from "@/hooks/useCreateBusiness";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { SHOP_NOTES_HELP, SHOP_NOTES_PLACEHOLDER } from "@/lib/shop-notes";
+import { ShopDetailsFields } from "@/components/catalog/ShopDetailsFields";
+import { namedItems, type CatalogItem } from "@/lib/catalog-items";
 
 export default function NewBusinessForm() {
   const router = useRouter();
@@ -15,7 +16,10 @@ export default function NewBusinessForm() {
   const [placeId, setPlaceId] = useState("");
   const [tier, setTier] = useState<"BASIC" | "SAAS" | "">("");
   const [customInstructions, setCustomInstructions] = useState("");
+  const [items, setItems] = useState<CatalogItem[]>([]);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+  // Only SAAS businesses show drafts, which is all the shop details feed.
+  const asksForShopDetails = tier === "SAAS";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,7 +40,10 @@ export default function NewBusinessForm() {
       name: name.trim(),
       placeId: placeId.trim(),
       tier: tier as "BASIC" | "SAAS",
-      ...(customInstructions.trim() ? { customInstructions: customInstructions.trim() } : {}),
+      ...(asksForShopDetails && {
+        ...(customInstructions.trim() ? { customInstructions: customInstructions.trim() } : {}),
+        catalogItems: namedItems(items),
+      }),
     });
 
     if (result) {
@@ -89,20 +96,17 @@ export default function NewBusinessForm() {
         </span>
       </div>
 
-      <label htmlFor="customInstructions" className="text-sm font-medium">
-        Shop notes (optional)
-      </label>
-      <p className="text-xs text-zinc-500 -mt-2">
-        {SHOP_NOTES_HELP}
-      </p>
-      <textarea
-        id="customInstructions"
-        value={customInstructions}
-        onChange={(e) => setCustomInstructions(e.target.value)}
-        rows={8}
-        placeholder={SHOP_NOTES_PLACEHOLDER}
-        className={`rounded-md border ${tokens.border} bg-white px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-zinc-400 font-mono`}
-      />
+      {asksForShopDetails && (
+        <div>
+          <p className="mb-3 text-sm font-medium">About the shop (optional)</p>
+          <ShopDetailsFields
+            notes={customInstructions}
+            items={items}
+            onNotesChange={setCustomInstructions}
+            onItemsChange={setItems}
+          />
+        </div>
+      )}
 
       {displayError && (
         <Alert variant="destructive">{displayError}</Alert>
