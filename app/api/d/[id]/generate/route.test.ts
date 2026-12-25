@@ -68,6 +68,7 @@ const SESSION = {
   place: PLACE,
   ipHash: "hash",
   customInstructions: null,
+  catalogItems: null,
   generations: 0,
   createdAt: new Date(),
   expiresAt: new Date(Date.now() + 86_400_000),
@@ -152,6 +153,17 @@ describe("POST /api/d/[id]/generate", () => {
     expect(body.reviews).toHaveLength(3);
     expect(body.writeReviewUrl).toBe("https://g.co/write");
     expect(typeof body.triesLeft).toBe("number");
+  });
+
+  it("writes drafts from the session's notes and menu items", async () => {
+    const hummus = { name: "Hummus", type: "Sides", description: "" };
+    mockFindSession.mockResolvedValue({
+      ...SESSION,
+      customInstructions: "Ask for Sam",
+      catalogItems: JSON.stringify([hummus]),
+    });
+    await POST(makePost(), { params: Promise.resolve({ id: "sess1" }) });
+    expect(mockDrafts).toHaveBeenCalledWith(expect.anything(), { prose: "Ask for Sam", items: [hummus] });
   });
 
   it("releases the slot and returns 500 when generation fails", async () => {

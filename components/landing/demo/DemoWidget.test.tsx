@@ -15,6 +15,8 @@ const mockUsePlaceSearch = vi.mocked(placeSearchHook.usePlaceSearch);
 const mockUseCreateDemo = vi.mocked(createDemoHook.useCreateDemo);
 
 const PLACE = { placeId: "ChIJabc", name: "Joe's Pizza", address: "214 Mulberry St" };
+// The menu item "type" boxes are comboboxes too, so the shop search is found by name.
+const PLACE_SEARCH = { name: /search for your business/i };
 
 const IDLE_SEARCH = {
   query: "",
@@ -54,7 +56,7 @@ beforeEach(() => {
 describe("DemoWidget", () => {
   it("renders the search form and QR placeholder in idle state", () => {
     render(<DemoWidget />);
-    expect(screen.getByRole("combobox")).toBeDefined();
+    expect(screen.getByRole("combobox", PLACE_SEARCH)).toBeDefined();
     expect(screen.getByText("Your demo QR code")).toBeDefined();
   });
 
@@ -79,13 +81,13 @@ describe("DemoWidget", () => {
     fireEvent.mouseDown(screen.getByRole("option"));
 
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("combobox", PLACE_SEARCH)).toBeNull();
     expect(screen.getByText("Joe's Pizza")).toBeDefined();
     expect(screen.getByText("214 Mulberry St")).toBeDefined();
     expect(IDLE_SEARCH.setQuery).toHaveBeenCalledWith("");
 
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.getByRole("combobox")).toBeDefined();
+    expect(screen.getByRole("combobox", PLACE_SEARCH)).toBeDefined();
   });
 
   it("keeps submit disabled until notes are filled in", () => {
@@ -99,15 +101,35 @@ describe("DemoWidget", () => {
     const btn = screen.getByRole("button", { name: "Generate demo link" }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("What makes you special?"), {
+    fireEvent.change(screen.getByLabelText("Shop notes"), {
       target: { value: "   " },
     });
     expect(btn.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("What makes you special?"), {
+    fireEvent.change(screen.getByLabelText("Shop notes"), {
       target: { value: "Thin crust" },
     });
     expect(btn.disabled).toBe(false);
+  });
+
+  it("sends the notes and the named menu items", () => {
+    mockUsePlaceSearch.mockReturnValue({
+      ...IDLE_SEARCH,
+      query: "Joe",
+      state: { status: "results", places: [PLACE] },
+    });
+    render(<DemoWidget />);
+    fireEvent.mouseDown(screen.getByRole("option"));
+    fireEvent.change(screen.getByLabelText("Shop notes"), { target: { value: "Thin crust" } });
+    fireEvent.change(screen.getByLabelText("Name of item 1"), { target: { value: "Garlic Knots" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate demo link" }));
+
+    expect(IDLE_DEMO.create).toHaveBeenCalledWith({
+      placeId: "ChIJabc",
+      notes: "Thin crust",
+      catalogItems: [{ name: "Garlic Knots", type: "", description: "" }],
+      sessionToken: "tok-1",
+    });
   });
 
   it("shows result card and placeholder is gone when demo state is result", () => {

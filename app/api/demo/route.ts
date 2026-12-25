@@ -5,7 +5,8 @@ import { isNewLandingEnabled } from "@/lib/flags";
 import { ipFromHeaders, rateLimitKey, checkRateLimit } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { getLimits } from "@/lib/settings";
-import { hashIp, triesLeft } from "@/lib/demo";
+import { catalogItemsUpTo } from "@/lib/catalog-items-input";
+import { DEMO_LIMITS, hashIp, triesLeft } from "@/lib/demo";
 import {
   findOrCreatePlace,
   createSession,
@@ -22,7 +23,8 @@ import { reportError } from "@/lib/telemetry/errors";
 
 const bodySchema = z.object({
   placeId: z.string().min(1),
-  notes: z.string().trim().min(1).max(500),
+  notes: z.string().trim().min(1).max(DEMO_LIMITS.notes),
+  catalogItems: catalogItemsUpTo(DEMO_LIMITS.items).optional(),
   sessionToken: z.string().uuid().optional(),
 });
 
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
-  const { placeId, notes, sessionToken } = parsed.data;
+  const { placeId, notes, catalogItems, sessionToken } = parsed.data;
   const now = new Date();
   const limits = await getLimits(db);
   const ipHash = await hashIp(ip);
@@ -83,7 +85,7 @@ export async function POST(req: NextRequest) {
   }
 
   await pruneSessions(db, now);
-  const session = await createSession(db, placeId, ipHash, notes, now);
+  const session = await createSession(db, placeId, ipHash, { customInstructions: notes, catalogItems }, now);
 
   const origin = process.env.APP_URL || req.nextUrl.origin;
   const assistedUrl = buildDemoUrl(origin, session.id);

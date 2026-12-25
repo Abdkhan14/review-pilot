@@ -78,6 +78,7 @@ model DemoSession {
   placeId            String
   place              DemoPlace @relation(fields: [placeId], references: [placeId], onDelete: Cascade)
   customInstructions String?
+  catalogItems       String?   // JSON string of CatalogItem[], as on Business
   ipHash             String
   generations        Int       @default(0)
   createdAt          DateTime  @default(now())

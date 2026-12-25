@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { usePlaceSearch, type PlaceSuggestion } from "@/hooks/usePlaceSearch";
 import { useCreateDemo } from "@/hooks/useCreateDemo";
+import { ShopDetailsFields } from "@/components/catalog/ShopDetailsFields";
 import { PlaceSearch } from "@/components/places/PlaceSearch";
+import { namedItems, type CatalogItem } from "@/lib/catalog-items";
+import { DEMO_LIMITS } from "@/lib/demo";
 import { DemoResult } from "./DemoResult";
 import { DemoQrPlaceholder } from "./DemoQrPlaceholder";
 import { DemoError } from "./DemoError";
@@ -13,6 +15,7 @@ import { DemoError } from "./DemoError";
 export function DemoWidget() {
   const [selectedPlace, setSelectedPlace] = useState<PlaceSuggestion | null>(null);
   const [notes, setNotes] = useState("");
+  const [items, setItems] = useState<CatalogItem[]>([]);
   const search = usePlaceSearch();
   const { state: demoState, create, reset } = useCreateDemo();
 
@@ -28,13 +31,19 @@ export function DemoWidget() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedPlace || !notes.trim()) return;
-    await create(selectedPlace.placeId, notes, search.sessionToken);
+    await create({
+      placeId: selectedPlace.placeId,
+      notes,
+      catalogItems: namedItems(items),
+      sessionToken: search.sessionToken,
+    });
   }
 
   function handleMakeAnother() {
     reset();
     setSelectedPlace(null);
     setNotes("");
+    setItems([]);
     search.reset();
   }
 
@@ -60,23 +69,14 @@ export function DemoWidget() {
                 onClear={handleClearPlace}
               />
 
-              <div className="flex flex-col gap-1">
-                <label
-                  className="text-sm font-semibold text-zinc-900"
-                  htmlFor="demo-notes"
-                >
-                  What makes you special?
-                </label>
-                <Textarea
-                  id="demo-notes"
-                  placeholder="Thin-crust pizza, great service, cosy patio…"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={3}
-                  maxLength={500}
-                  required
-                />
-              </div>
+              <ShopDetailsFields
+                notes={notes}
+                items={items}
+                onNotesChange={setNotes}
+                onItemsChange={setItems}
+                notesMaxLength={DEMO_LIMITS.notes}
+                maxItems={DEMO_LIMITS.items}
+              />
 
               <Button type="submit" className="w-full" disabled={!canSubmit}>
                 {isLoading ? "Creating demo…" : "Generate demo link"}

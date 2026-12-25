@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/hooks/api";
+import type { CatalogItem } from "@/lib/catalog-items";
 
 export type DemoResult = {
   id: string;
@@ -23,6 +24,13 @@ export type DemoErrorCode =
   | "used_up"
   | "network";
 
+type CreateDemoInput = {
+  placeId: string;
+  notes: string;
+  catalogItems: CatalogItem[];
+  sessionToken: string;
+};
+
 type State =
   | { status: "idle" }
   | { status: "loading" }
@@ -32,14 +40,10 @@ type State =
 export function useCreateDemo() {
   const [state, setState] = useState<State>({ status: "idle" });
 
-  async function create(placeId: string, notes: string, sessionToken: string) {
+  async function create(input: CreateDemoInput) {
     setState({ status: "loading" });
     try {
-      const res = await api.post<DemoResult>("/api/demo", {
-        placeId,
-        notes: notes.trim(),
-        sessionToken,
-      });
+      const res = await api.post<DemoResult>("/api/demo", { ...input, notes: input.notes.trim() });
       setState({ status: "result", data: res.data });
     } catch (err: unknown) {
       const body = (err as { response?: { data?: { error?: string } } })?.response?.data;
